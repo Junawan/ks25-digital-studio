@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowDownToLine, ArrowLeft, CalendarOff, Camera, Check, ChevronRight, Clock3, ExternalLink, FileText, LayoutDashboard, MapPin, Settings, ShieldCheck, Users } from "lucide-react";
+import { Activity, ArrowDownToLine, ArrowLeft, CalendarOff, Camera, Check, ChevronRight, Clock3, ExternalLink, FileText, LayoutDashboard, MapPin, Settings, ShieldCheck, Timer, Users } from "lucide-react";
 import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
 import * as XLSX from "xlsx";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -15,11 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { toast } from "sonner";
 
-type Section = "dashboard" | "absensi" | "riwayat" | "informasi" | "admin" | "cuti" | "pengaturan";
+type Section = "dashboard" | "absensi" | "lembur" | "riwayat" | "informasi" | "admin" | "cuti" | "pengaturan";
 const AttendanceDownload = registerPlugin<{ save: (options: { fileName: string; mimeType: string; data: string }) => Promise<void> }>("AttendanceDownload");
 const nav: { id: Section; label: string; Icon: typeof Activity }[] = [
   { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard }, { id: "absensi", label: "Absensi", Icon: Camera },
-  { id: "riwayat", label: "Riwayat", Icon: Clock3 }, { id: "informasi", label: "Informasi", Icon: FileText },
+  { id: "lembur", label: "Lembur", Icon: Timer }, { id: "riwayat", label: "Riwayat", Icon: Clock3 }, { id: "informasi", label: "Informasi", Icon: FileText },
   { id: "admin", label: "Admin", Icon: ShieldCheck }, { id: "cuti", label: "Cuti", Icon: CalendarOff },
   { id: "pengaturan", label: "Setelan", Icon: Settings },
 ];
@@ -55,6 +55,11 @@ export default function AttendancePage() {
     } catch (error) { console.error("Attendance data failed to load:", error); setNotice("Data belum dapat dimuat. Periksa koneksi dan akses akun."); }
   }, [companyId, employee?.nik]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (section !== "admin" || !admin) return;
+    const timer = window.setInterval(() => void refresh(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [section, admin, refresh]);
   useEffect(() => { const handler = () => void refresh(); window.addEventListener("attendance:profiles-updated", handler); return () => window.removeEventListener("attendance:profiles-updated", handler); }, [refresh]);
   useEffect(() => { if (section === "cuti" || section === "admin" || section === "dashboard") void refresh(); }, [section, refresh]);
   useEffect(() => {
@@ -68,6 +73,8 @@ export default function AttendancePage() {
 
   const myRecord = records.find((r) => r.employeeNik === normalized(employee?.nik || ""));
   const myTodayRecords = records.filter((r) => r.employeeNik === normalized(employee?.nik || ""));
+  const activeOvertimeRecords = records.filter((record) => record.overtime?.some((session) => !session.endTime));
+  const myActiveOvertime = myTodayRecords.some((record) => record.overtime?.some((session) => !session.endTime));
   const me = employeeInfo;
   const myLeaves = leaves.filter((r) => r.employeeNik === normalized(employee?.nik || ""));
   const workingDayCount = (dates: string[], daysOff: number[] = []) => dates.filter((date) => !holidays.includes(date) && !daysOff.includes(new Date(date + "T00:00:00").getDay())).length;
@@ -96,6 +103,18 @@ export default function AttendancePage() {
     }
     catch (e) { setNotice(e instanceof Error ? e.message : "Absensi gagal disimpan."); } finally { setBusy(false); }
   }
+  async function recordOvertime(action: "start" | "end") {
+    if (!companyId || !employee) return;
+    setBusy(true);
+    try {
+      const time = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false });
+      if (action === "start") await attendanceRepository.startOvertime(companyId, { fullName: employee.fullName, nik: employee.nik }, nowDate(), time);
+      else await attendanceRepository.endOvertime(companyId, { fullName: employee.fullName, nik: employee.nik }, nowDate(), time);
+      await refresh();
+      setNotice(action === "start" ? "Lembur dimulai dan tercatat." : "Lembur selesai dan tercatat.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Data lembur gagal disimpan."); }
+    finally { setBusy(false); }
+  }
   async function exportExcel(rows: AttendanceRecord[], name: string, periodStart?: string, periodEnd?: string) {
     setNotice("Menyiapkan file Excel…");
     if (!rows.length) { setNotice("Tidak ada data absensi pada rentang tanggal ini."); return; }
@@ -103,25 +122,36 @@ export default function AttendancePage() {
       const dates = periodStart && periodEnd
         ? Array.from({ length: Math.floor((new Date(periodEnd + "T00:00:00").getTime() - new Date(periodStart + "T00:00:00").getTime()) / 86400000) + 1 }, (_, i) => { const date = new Date(periodStart + "T00:00:00"); date.setDate(date.getDate() + i); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; })
         : [...new Set(rows.map((row) => row.date))].sort();
-      const grouped = new Map<string, { nik: string; name: string; times: Map<string, string[]> }>();
+      const grouped = new Map<string, { nik: string; name: string; times: Map<string, string[]>; overtime: Map<string, string[]> }>();
       for (const row of rows) {
         const key = row.employeeNik;
-        const item = grouped.get(key) || { nik: row.employeeNik, name: row.employeeName, times: new Map<string, string[]>() };
+        const item = grouped.get(key) || { nik: row.employeeNik, name: row.employeeName, times: new Map<string, string[]>(), overtime: new Map<string, string[]>() };
         const times = row.punches.map((p) => p.time).filter(Boolean);
         if (times.length) item.times.set(row.date, [...(item.times.get(row.date) || []), ...times]);
+        const overtime = (row.overtime || []).map((session) => session.endTime ? `${session.startTime} – ${session.endTime}` : `${session.startTime} – masih berlangsung`).filter(Boolean);
+        if (overtime.length) item.overtime.set(row.date, [...(item.overtime.get(row.date) || []), ...overtime]);
         grouped.set(key, item);
       }
       const data = [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, "id"));
       const sheetRows: (string | number)[][] = [
         ["Data Absensi"],
         [`Periode: ${periodStart || dates[0] || "—"} – ${periodEnd || dates.at(-1) || "—"}`],
-        ["No", "NIK", "Nama", ...dates],
-        ...data.map((person, index) => [index + 1, person.nik, person.name, ...dates.map((date) => [...new Set(person.times.get(date) || [])].join("\n"))]),
+        ["No", "NIK", "Nama", ...dates.map((date) => `Absensi · ${date}`), ...dates.map((date) => `Lembur · ${date}`)],
+        ...data.map((person, index) => [index + 1, person.nik, person.name, ...dates.map((date) => [...new Set(person.times.get(date) || [])].join("\n")), ...dates.map((date) => [...new Set(person.overtime.get(date) || [])].join("\n"))]),
       ];
       const sheet = XLSX.utils.aoa_to_sheet(sheetRows);
-      sheet["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 28 }, ...dates.map(() => ({ wch: 15 }))];
-      const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, "Data Absensi");
-      const output = XLSX.write(book, { bookType: "xlsx", type: "array" });
+      sheetRows.slice(3).forEach((row, rowIndex) => row.slice(3).forEach((value, colIndex) => {
+        const cell = sheet[XLSX.utils.encode_cell({ r: rowIndex + 3, c: colIndex + 3 })];
+        if (cell && typeof value === "string" && value.includes("\n")) cell.s = { alignment: { wrapText: true, vertical: "top" } };
+      }));
+      sheet["!rows"] = sheetRows.map((row, rowIndex) => rowIndex < 3 ? {} : ({ hpt: Math.max(18, ...row.slice(3).map((value) => typeof value === "string" ? value.split("\n").length * 16 + 4 : 18)) }));
+      sheet["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 28 }, ...dates.map(() => ({ wch: 15 })), ...dates.map(() => ({ wch: 24 }))];
+      const overtimeRows: (string | number)[][] = [["Data Lembur"], [`Periode: ${periodStart || dates[0] || "—"} – ${periodEnd || dates.at(-1) || "—"}`], ["Tanggal", "NIK", "Nama", "Mulai", "Selesai", "Status"]];
+      for (const row of rows) for (const session of row.overtime || []) overtimeRows.push([row.date, row.employeeNik, row.employeeName, session.startTime, session.endTime || "", session.endTime ? "Selesai" : "Sedang lembur"]);
+      const overtimeSheet = XLSX.utils.aoa_to_sheet(overtimeRows);
+      overtimeSheet["!cols"] = [{ wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 18 }];
+      const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, "Data Absensi"); XLSX.utils.book_append_sheet(book, overtimeSheet, "Data Lembur");
+      const output = XLSX.write(book, { bookType: "xlsx", type: "array", cellStyles: true });
       const bytes = new Uint8Array(output);
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       if (Capacitor.getPlatform() === "android") {
@@ -268,8 +298,10 @@ export default function AttendancePage() {
         {section === "pengaturan" && <div className="space-y-5"><section className={panel}><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold">Profil pekerja aktif</h2><p className="text-sm text-muted-foreground">{employee?.fullName} · {employee?.type === "owner" ? "Pemilik" : "Karyawan"} · NIK {employee?.nik}</p><p className="mt-1 text-sm text-muted-foreground">Divisi {me?.division || "belum diatur"} · Hari libur rutin {(me?.daysOff ?? []).map((day) => ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][day]).join(", ") || "belum diatur"}</p><p className="mt-1 text-sm text-muted-foreground">{employee?.type === "owner" ? "Tanggal berdiri usaha" : "Tanggal mulai bekerja"}: {prettyDate(me?.hireDate || "")}</p></div><Button variant="outline" onClick={() => openEmployeeManager()}>Pilih / tambah pekerja</Button></div></section><section className={panel}><h2 className="font-semibold">{employee?.type === "owner" ? "Tanggal berdiri usaha" : "Tanggal mulai bekerja"}</h2><p className="mt-1 text-sm text-muted-foreground">Data yang ditampilkan hanya milik pekerja yang sedang dipilih di perangkat ini.</p><div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end"><div className="flex-1"><p className="font-medium">{employee?.fullName || "Karyawan"}</p><p className="text-xs text-muted-foreground">NIK {employee?.nik || "—"}</p></div><label className="text-xs text-muted-foreground">{employee?.type === "owner" ? "Tanggal berdiri usaha" : "Mulai bekerja"}<Input type="date" value={hireDate} onChange={(e) => setHireDate(e.target.value)}/></label><Button size="sm" variant="outline" onClick={() => void saveHireDate()} disabled={busy || !employee}>Simpan</Button></div><p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Untuk menambah karyawan pada perangkat ini, pilih Pilih / tambah pekerja.</p></section></div>}
         {section === "admin" && admin && <section className={panel}><div className="flex items-center gap-2"><MapPin className="h-5 w-5 text-primary"/><h2 className="font-semibold">Lokasi kerja</h2></div><p className="mt-1 text-sm text-muted-foreground">Tambahkan kantor, pabrik, atau cabang. Titik Google Maps menjadi pusat validasi GPS.</p><form onSubmit={(e) => void addLocation(e)} className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs text-muted-foreground">Nama tempat / gedung<Input value={locationName} onChange={(e) => setLocationName(e.target.value)} placeholder="Contoh: Pabrik Utama" required/></label><label className="text-xs text-muted-foreground">Radius absensi (meter)<Input type="number" min="20" max="1000" step="10" value={locationRadius} onChange={(e) => setLocationRadius(e.target.value)} required/><span className="mt-1 block">Saran: kantor 50–100 m, pabrik atau kompleks luas 150–300 m.</span></label><label className="text-xs text-muted-foreground">Latitude Google Maps<Input type="number" step="any" value={locationLat} onChange={(e) => setLocationLat(e.target.value)} placeholder="-6.200000" required/></label><label className="text-xs text-muted-foreground">Longitude Google Maps<Input type="number" step="any" value={locationLng} onChange={(e) => setLocationLng(e.target.value)} placeholder="106.816666" required/></label><Button className="sm:col-span-2" disabled={busy}>Tambah lokasi</Button></form><div className="mt-4 divide-y">{locations.map((location) => <div className="flex flex-wrap items-center justify-between gap-2 py-3" key={location.id}><div><p className="font-medium">{location.name}</p><p className="text-xs text-muted-foreground">{location.latitude}, {location.longitude} · radius {location.radiusMeters} m</p></div><a className="text-sm text-primary underline" target="_blank" rel="noreferrer" href={`https://maps.google.com/?q=${location.latitude},${location.longitude}`}>Buka Maps</a></div>)}{!locations.length && <p className="py-4 text-sm text-muted-foreground">Belum ada lokasi yang terdaftar.</p>}</div></section>}
         {section === "pengaturan" && employee && <section className={panel}><div className="flex items-center gap-2"><MapPin className="h-5 w-5 text-primary"/><h2 className="font-semibold">Lokasi kerja saya</h2></div><p className="mt-1 text-sm text-muted-foreground">Pilih lokasi yang ditentukan admin. Absensi hanya dapat dilakukan dalam radius lokasi tersebut.</p><select className="mt-3 w-full rounded-lg border bg-background px-3 py-2 text-sm" value={me?.workLocationId || ""} onChange={(event) => void saveWorkLocation(event.target.value)} disabled={busy || !locations.length}><option value="">{locations.length ? "Pilih lokasi kerja" : "Admin belum menambahkan lokasi"}</option>{locations.map((location) => <option value={location.id} key={location.id}>{location.name} · radius {location.radiusMeters} m</option>)}</select></section>}
+        {section === "lembur" && <section className={panel}><div className="flex items-start gap-3"><Timer className="mt-0.5 h-5 w-5 text-primary"/><div><h2 className="text-lg font-semibold">Lembur</h2><p className="mt-1 text-sm text-muted-foreground">Catat waktu mulai dan selesai lembur hari ini. Data tersimpan bersama tanggalnya.</p></div></div><div className="mt-5 flex flex-wrap items-center gap-3"><Button onClick={() => void recordOvertime("start")} disabled={busy || myActiveOvertime}><Timer className="mr-2 h-4 w-4"/>Mulai lembur</Button><Button variant="outline" onClick={() => void recordOvertime("end")} disabled={busy || !myActiveOvertime}>Selesai lembur</Button><span className="text-sm text-muted-foreground">{myActiveOvertime ? "Status: sedang lembur" : "Status: tidak sedang lembur"}</span></div><div className="mt-5 divide-y">{myTodayRecords.flatMap((record) => (record.overtime || []).map((session, index) => <div key={`${record.id}-${index}`} className="flex justify-between gap-3 py-3 text-sm"><span>{prettyDate(record.date)}</span><span>{session.startTime} – {session.endTime || "Sedang berlangsung"}</span></div>))}{!myTodayRecords.some((record) => record.overtime?.length) && <p className="py-4 text-sm text-muted-foreground">Belum ada catatan lembur hari ini.</p>}</div></section>}
+        {section === "admin" && admin && !selectedAttendance && <section className={panel}><div className="flex items-center gap-2"><Timer className="h-5 w-5 text-primary"/><h2 className="font-semibold">Sedang lembur ({activeOvertimeRecords.length})</h2></div><div className="mt-3 divide-y">{activeOvertimeRecords.map((record) => { const active = record.overtime?.find((session) => !session.endTime); return <div key={record.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="font-medium">{record.employeeName}</p><p className="text-xs text-muted-foreground">NIK {record.employeeNik} · mulai {active?.startTime}</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">Sedang lembur</span></div>; })}{!activeOvertimeRecords.length && <p className="py-4 text-sm text-muted-foreground">Saat ini tidak ada karyawan yang sedang lembur.</p>}</div></section>}
       </main>
     </div>
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"><nav className="mx-auto grid max-w-screen-lg grid-cols-7" aria-label="Navigasi Absensi">{nav.map(({ id, label, Icon }) => <button key={id} onClick={() => setSection(id)} aria-current={section === id ? "page" : undefined} className="flex flex-col items-center py-1.5"><span className={"flex h-9 w-9 items-center justify-center rounded-full " + (section === id ? "bg-primary text-primary-foreground" : "text-muted-foreground")}><Icon className="h-4 w-4"/></span><span className="text-[9px] sm:text-[10px]">{label}</span></button>)}</nav></div>
+    <div className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"><nav className="mx-auto grid max-w-screen-lg grid-cols-8" aria-label="Navigasi Absensi">{nav.map(({ id, label, Icon }) => <button key={id} onClick={() => setSection(id)} aria-current={section === id ? "page" : undefined} className="flex flex-col items-center py-1.5"><span className={"flex h-9 w-9 items-center justify-center rounded-full " + (section === id ? "bg-primary text-primary-foreground" : "text-muted-foreground")}><Icon className="h-4 w-4"/></span><span className="text-[9px] sm:text-[10px]">{label}</span></button>)}</nav></div>
   </div>;
 }

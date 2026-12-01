@@ -14,8 +14,11 @@ export default function PackingListA4({ company, transaction, details, forceNewP
   const date = transaction.createdAt instanceof Date ? transaction.createdAt : new Date(transaction.createdAt);
   const totalQuantity = transaction.items.reduce((total, item) => total + item.qty, 0);
   const formatWeight = (weight: number) => `${weight.toLocaleString("en-US", { maximumFractionDigits: 3 })} kg`;
-  const volumePerPackageCbm = details.lengthCm * details.widthCm * details.heightCm / 1_000_000;
-  const totalVolumeCbm = volumePerPackageCbm * details.packageCount;
+  const packages = details.packages?.length === details.packageCount
+    ? details.packages
+    : Array.from({ length: details.packageCount }, () => ({ lengthCm: details.lengthCm, widthCm: details.widthCm, heightCm: details.heightCm }));
+  const packageVolumes = packages.map((pkg) => pkg.lengthCm * pkg.widthCm * pkg.heightCm / 1_000_000);
+  const totalVolumeCbm = packageVolumes.reduce((total, volume) => total + volume, 0);
 
   return <>
     <InvoiceStyles />
@@ -75,8 +78,8 @@ export default function PackingListA4({ company, transaction, details, forceNewP
           <div className="flex justify-between"><span>Total quantity</span><span className="font-semibold">{totalQuantity}</span></div>
           <div className="flex justify-between"><span>Total net weight</span><span className="font-semibold">{formatWeight(details.netWeightKg)}</span></div>
           <div className="flex justify-between"><span>Total gross weight</span><span className="font-semibold">{formatWeight(details.grossWeightKg)}</span></div>
-          <div className="flex justify-between"><span>Dimensions per package</span><span className="font-semibold">{details.lengthCm} × {details.widthCm} × {details.heightCm} cm</span></div>
-          <div className="flex justify-between"><span>Volume per package</span><span className="font-semibold">{volumePerPackageCbm.toLocaleString("en-US", { maximumFractionDigits: 3 })} CBM</span></div>
+          <div className="mt-3 border-t pt-2 font-semibold">Package dimensions &amp; volume</div>
+          {packages.map((pkg, index) => <div key={index} className="flex justify-between gap-4"><span>Package {index + 1}: {pkg.lengthCm} × {pkg.widthCm} × {pkg.heightCm} cm</span><span className="shrink-0">{packageVolumes[index].toLocaleString("en-US", { maximumFractionDigits: 6 })} CBM</span></div>)}
           <div className="flex justify-between"><span>Total volume ({details.packageCount} packages)</span><span className="font-semibold">{totalVolumeCbm.toLocaleString("en-US", { maximumFractionDigits: 3 })} CBM</span></div>
         </div>
       </section>

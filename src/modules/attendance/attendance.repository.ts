@@ -3,7 +3,7 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { db, storage } from "@/core/firebase";
-import type { AttendanceArticle, AttendanceEmployee, AttendancePunch, AttendanceRecord, AttendanceWorkLocation, LeaveRequest, LeaveStatus } from "./attendance.types";
+import type { AttendanceArticle, AttendanceEmployee, AttendancePunch, AttendanceRecord, AttendanceWorkLocation, LeaveRequest, LeaveStatus, OvertimeSession } from "./attendance.types";
 
 const COLLECTIONS = { records: "attendance_records", articles: "attendance_articles", leave: "attendance_leave_requests", employees: "company_employee_profiles", admin: "attendance_admin_pin" } as const;
 const fromSnapshot = <T extends { id: string }>(snapshots: { docs: Array<{ id: string; data(): Record<string, unknown> }> }): T[] => snapshots.docs.map((entry) => ({ ...entry.data(), id: entry.id, createdAt: dateValue(entry.data().createdAt), updatedAt: dateValue(entry.data().updatedAt) } as unknown as T));
@@ -57,6 +57,28 @@ export const attendanceRepository = {
       if (punch.stage !== expected) throw new Error("Lanjutkan absensi sesuai urutan yang tersedia.");
       const now = new Date();
       transaction.set(ref, { companyId, employeeNik: normalized(employee.nik), employeeName: employee.fullName, date, punches: [...current, punch], createdAt: snapshot.exists() ? snapshot.data().createdAt : now, updatedAt: now });
+    });
+  },
+  async startOvertime(companyId: string, employee: AttendanceEmployee, date: string, time: string) {
+    const ref = doc(db, COLLECTIONS.records, recordId(companyId, date, employee.nik));
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const current = snapshot.exists() ? (snapshot.data().overtime as OvertimeSession[] ?? []) : [];
+      if (current.some((session) => !session.endTime)) throw new Error("Anda masih tercatat sedang lembur.");
+      const now = new Date();
+      transaction.set(ref, { companyId, employeeNik: normalized(employee.nik), employeeName: employee.fullName, date, punches: snapshot.exists() ? snapshot.data().punches ?? [] : [], overtime: [...current, { startTime: time }], createdAt: snapshot.exists() ? snapshot.data().createdAt : now, updatedAt: now });
+    });
+  },
+  async endOvertime(companyId: string, employee: AttendanceEmployee, date: string, time: string) {
+    const ref = doc(db, COLLECTIONS.records, recordId(companyId, date, employee.nik));
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      if (!snapshot.exists()) throw new Error("Belum ada sesi lembur yang dimulai hari ini.");
+      const current = (snapshot.data().overtime as OvertimeSession[] ?? []);
+      const activeIndex = current.findIndex((session) => !session.endTime);
+      if (activeIndex < 0) throw new Error("Tidak ada sesi lembur yang sedang berjalan.");
+      const overtime = current.map((session, index) => index === activeIndex ? { ...session, endTime: time } : session);
+      transaction.update(ref, { overtime, updatedAt: new Date() });
     });
   },
   async uploadSelfie(companyId: string, date: string, nik: string, stage: string, file: Blob) {

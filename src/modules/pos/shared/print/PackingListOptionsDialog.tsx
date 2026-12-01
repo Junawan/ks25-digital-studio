@@ -27,6 +27,7 @@ export default function PackingListOptionsDialog({ open, onOpenChange, transacti
   const [originCountry, setOriginCountry] = useState("Indonesia");
   const [destinationCountry, setDestinationCountry] = useState("Malaysia");
   const [marksAndNumbers, setMarksAndNumbers] = useState("");
+  const [packageCount, setPackageCount] = useState(1);
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen && !open) {
@@ -39,6 +40,7 @@ export default function PackingListOptionsDialog({ open, onOpenChange, transacti
       setOriginCountry("Indonesia");
       setDestinationCountry("Malaysia");
       setMarksAndNumbers("");
+      setPackageCount(1);
       formRef.current?.reset();
     }
     onOpenChange(nextOpen);
@@ -58,16 +60,16 @@ export default function PackingListOptionsDialog({ open, onOpenChange, transacti
     const packageType = String(formData.get("packageType") ?? "").trim();
     const netWeightKg = Number(formData.get("netWeightKg"));
     const grossWeightKg = Number(formData.get("grossWeightKg"));
-    const lengthCm = Number(formData.get("lengthCm"));
-    const widthCm = Number(formData.get("widthCm"));
-    const heightCm = Number(formData.get("heightCm"));
+    const packages = Array.from({ length: packageCount }, (_, index) => ({
+      lengthCm: Number(formData.get(`lengthCm-${index}`)),
+      widthCm: Number(formData.get(`widthCm-${index}`)),
+      heightCm: Number(formData.get(`heightCm-${index}`)),
+    }));
 
     if (!Number.isInteger(packageCount) || packageCount < 1 || !packageType ||
       !Number.isFinite(netWeightKg) || netWeightKg < 0 ||
       !Number.isFinite(grossWeightKg) || grossWeightKg < netWeightKg ||
-      !Number.isFinite(lengthCm) || lengthCm <= 0 ||
-      !Number.isFinite(widthCm) || widthCm <= 0 ||
-      !Number.isFinite(heightCm) || heightCm <= 0) return;
+      packages.some((pkg) => !Number.isFinite(pkg.lengthCm) || pkg.lengthCm <= 0 || !Number.isFinite(pkg.widthCm) || pkg.widthCm <= 0 || !Number.isFinite(pkg.heightCm) || pkg.heightCm <= 0)) return;
 
     onPrint({
       sellerName: sellerNameValue.trim(),
@@ -83,9 +85,8 @@ export default function PackingListOptionsDialog({ open, onOpenChange, transacti
       packageType,
       netWeightKg,
       grossWeightKg,
-      lengthCm,
-      widthCm,
-      heightCm,
+      ...packages[0],
+      packages,
     });
     handleOpenChange(false);
   }
@@ -95,7 +96,7 @@ export default function PackingListOptionsDialog({ open, onOpenChange, transacti
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Siapkan Packing List Ekspor</DialogTitle>
-          <DialogDescription>Masukkan jumlah koli, berat total seluruh kiriman, dan dimensi per koli. HS code diambil dari data produk bila tersedia.</DialogDescription>
+          <DialogDescription>Masukkan berat total seluruh kiriman dan dimensi masing-masing koli agar total volume dihitung akurat.</DialogDescription>
         </DialogHeader>
         <form ref={formRef} onSubmit={handleSubmit}>
           <div className="space-y-5">
@@ -114,16 +115,14 @@ export default function PackingListOptionsDialog({ open, onOpenChange, transacti
             <div className="space-y-3">
               <div>
                 <h3 className="font-semibold">Total kemasan kiriman</h3>
-                <p className="text-xs text-muted-foreground">Berat adalah total seluruh kiriman. Dimensi adalah ukuran satu koli; CBM total dihitung dari CBM per koli × jumlah koli. Berat kotor harus sama atau lebih besar dari berat bersih.</p>
+                <p className="text-xs text-muted-foreground">Berat adalah total seluruh kiriman. Isi dimensi tiap koli. Berat kotor harus sama atau lebih besar dari berat bersih.</p>
               </div>
               <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
-                <label className="space-y-1">Jumlah koli total<Input name="packageCount" type="number" min="1" step="1" required placeholder="Jumlah paket" /></label>
+                <label className="space-y-1">Jumlah koli total<Input name="packageCount" type="number" min="1" step="1" required value={packageCount} onChange={(event) => setPackageCount(Math.max(1, Math.min(100, Number(event.currentTarget.value) || 1)))} /></label>
                 <label className="space-y-1">Jenis kemasan<Input name="packageType" required placeholder="Karton, peti, pallet, dll." /></label>
                 <label className="space-y-1">Net weight total (kg)<Input name="netWeightKg" type="number" min="0" step="0.001" required placeholder="0" /></label>
                 <label className="space-y-1">Gross weight total (kg)<Input name="grossWeightKg" type="number" min="0" step="0.001" required placeholder="0" /></label>
-                <label className="space-y-1">Panjang per koli (cm)<Input name="lengthCm" type="number" min="0.01" step="any" required placeholder="100" /></label>
-                <label className="space-y-1">Lebar per koli (cm)<Input name="widthCm" type="number" min="0.01" step="any" required placeholder="100" /></label>
-                <label className="space-y-1">Tinggi per koli (cm)<Input name="heightCm" type="number" min="0.01" step="any" required placeholder="100" /></label>
+                {Array.from({ length: packageCount }, (_, index) => <div key={index} className="grid gap-2 rounded-md border p-3 sm:col-span-2 sm:grid-cols-3"><p className="text-sm font-medium sm:col-span-3">Koli {index + 1}</p><label className="space-y-1">Panjang (cm)<Input name={`lengthCm-${index}`} type="number" min="0.01" step="any" required placeholder="100" /></label><label className="space-y-1">Lebar (cm)<Input name={`widthCm-${index}`} type="number" min="0.01" step="any" required placeholder="100" /></label><label className="space-y-1">Tinggi (cm)<Input name={`heightCm-${index}`} type="number" min="0.01" step="any" required placeholder="100" /></label></div>)}
               </div>
             </div>
 

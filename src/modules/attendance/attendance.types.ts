@@ -10,6 +10,11 @@ export interface AttendancePunch {
   workLocationSource?: "recorded" | "current-assignment";
 }
 
+export interface OvertimeSession {
+  startTime: string;
+  endTime?: string;
+}
+
 export interface AttendanceRecord {
   id: string;
   companyId: string;
@@ -17,6 +22,7 @@ export interface AttendanceRecord {
   employeeName: string;
   date: string;
   punches: AttendancePunch[];
+  overtime?: OvertimeSession[];
   createdAt: Date;
   updatedAt: Date;
 }

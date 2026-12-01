@@ -14,6 +14,7 @@ export interface ShipmentPackingDetails {
   lengthCm: number;
   widthCm: number;
   heightCm: number;
+  packages?: Array<{ lengthCm: number; widthCm: number; heightCm: number }>;
 }
 
 export interface PackingListDetails extends ShipmentPackingDetails {
