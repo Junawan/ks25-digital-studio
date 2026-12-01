@@ -93,6 +93,8 @@ export default function ExpensePage() {
     setDeleting,
   ] = useState(false);
 
+  const [searchQuery, setSearchQuery] = useState("");
+
   const {
     year,
     month,
@@ -129,6 +131,15 @@ export default function ExpensePage() {
     year,
     month,
   });
+
+  const filteredExpenses = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("id-ID");
+    if (!query) return expenses;
+    return expenses.filter((expense) =>
+      [expense.source, expense.description, String(expense.amount)]
+        .some((value) => value.toLocaleLowerCase("id-ID").includes(query))
+    );
+  }, [expenses, searchQuery]);
 
   async function handleSubmit(input: {
   source: string;
@@ -406,9 +417,17 @@ export default function ExpensePage() {
 
         <CardContent>
 
+          <Input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Cari sumber, keterangan, atau nominal pengeluaran..."
+            aria-label="Cari pengeluaran"
+            className="mb-4"
+          />
+
           <ExpenseList
             expenses={
-              expenses
+              filteredExpenses
             }
             loading={
               loading
@@ -479,7 +498,7 @@ export default function ExpensePage() {
 
             <p className="text-sm text-muted-foreground">
 
-              {expenses.length} data pengeluaran
+              {filteredExpenses.length} data pengeluaran
 
             </p>
 

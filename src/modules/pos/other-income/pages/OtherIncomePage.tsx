@@ -77,9 +77,12 @@ export default function OtherIncomePage() {
     null
   );
 
+  const [searchQuery, setSearchQuery] = useState("");
+
   const filteredIncomes =
     useMemo(() => {
 
+      const query = searchQuery.trim().toLocaleLowerCase("id-ID");
       return incomes
         .filter(
           (income) =>
@@ -87,6 +90,10 @@ export default function OtherIncomePage() {
               income.date
             ) ===
             selectedMonth
+        )
+        .filter((income) =>
+          !query || [income.source, income.description, String(income.amount)]
+            .some((value) => value.toLocaleLowerCase("id-ID").includes(query))
         )
         .sort(
           (a, b) =>
@@ -97,6 +104,7 @@ export default function OtherIncomePage() {
     }, [
       incomes,
       selectedMonth,
+      searchQuery,
     ]);
 
   const total =
@@ -334,6 +342,14 @@ export default function OtherIncomePage() {
 
       {/* LIST */}
 
+      <div>
+        <Input
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder="Cari sumber, keterangan, atau nominal pemasukan..."
+          aria-label="Cari pemasukan"
+          className="mb-4"
+        />
       {!loading && (
         <OtherIncomeList
           incomes={
@@ -360,6 +376,7 @@ export default function OtherIncomePage() {
           </CardContent>
         </Card>
       )}
+      </div>
 
       {/* TOTAL */}
 
