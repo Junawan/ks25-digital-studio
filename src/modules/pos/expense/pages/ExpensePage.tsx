@@ -121,25 +121,31 @@ export default function ExpensePage() {
   const {
     expenses,
     loading,
-    total,
     createExpense,
     updateExpense,
     deleteExpense,
     reload,
   } = useExpenses({
     companyId,
-    year,
-    month,
   });
+
+  const monthlyExpenses = useMemo(() => expenses.filter((expense) =>
+    expense.date.getFullYear() === year && expense.date.getMonth() === month
+  ), [expenses, year, month]);
 
   const filteredExpenses = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase("id-ID");
-    if (!query) return expenses;
-    return expenses.filter((expense) =>
+    const source = query ? expenses : monthlyExpenses;
+    return source.filter((expense) =>
       [expense.source, expense.description, String(expense.amount)]
         .some((value) => value.toLocaleLowerCase("id-ID").includes(query))
     );
-  }, [expenses, searchQuery]);
+  }, [expenses, monthlyExpenses, searchQuery]);
+
+  const displayedTotal = useMemo(() => filteredExpenses.reduce(
+    (sum, expense) => sum + expense.amount,
+    0
+  ), [filteredExpenses]);
 
   async function handleSubmit(input: {
   source: string;
@@ -468,7 +474,7 @@ export default function ExpensePage() {
 
               <p className="font-medium">
 
-                {new Date(
+                {searchQuery.trim() ? "Hasil Pencarian" : new Date(
                   year,
                   month,
                   1
@@ -490,15 +496,15 @@ export default function ExpensePage() {
 
             <p className="text-2xl font-bold">
 
-              {formatCurrency(
-                total
+                {formatCurrency(
+                displayedTotal
               )}
 
             </p>
 
             <p className="text-sm text-muted-foreground">
 
-              {filteredExpenses.length} data pengeluaran
+              {filteredExpenses.length} data {searchQuery.trim() ? "ditemukan" : "pengeluaran"}
 
             </p>
 

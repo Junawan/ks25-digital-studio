@@ -83,14 +83,12 @@ export default function OtherIncomePage() {
     useMemo(() => {
 
       const query = searchQuery.trim().toLocaleLowerCase("id-ID");
-      return incomes
-        .filter(
-          (income) =>
-            getMonthKey(
-              income.date
-            ) ===
-            selectedMonth
-        )
+      const matchingMonth = searchQuery.trim()
+        ? incomes
+        : incomes.filter(
+            (income) => getMonthKey(income.date) === selectedMonth
+          );
+      return matchingMonth
         .filter((income) =>
           !query || [income.source, income.description, String(income.amount)]
             .some((value) => value.toLocaleLowerCase("id-ID").includes(query))

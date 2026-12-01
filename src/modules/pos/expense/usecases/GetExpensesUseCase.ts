@@ -13,9 +13,13 @@ export class GetExpensesUseCase {
 
   async execute(
     companyId: string,
-    year: number,
-    month: number
+    year?: number,
+    month?: number
   ): Promise<Expense[]> {
+
+    if (year === undefined || month === undefined) {
+      return this.repository.getAll(companyId);
+    }
 
     return this.repository.getByMonth(
       companyId,

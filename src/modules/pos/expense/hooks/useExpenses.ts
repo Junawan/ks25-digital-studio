@@ -10,19 +10,7 @@ import { Expense } from "../types/expense";
 
 import { expenseDI } from "../di/expense";
 
-interface UseExpensesParams {
-  companyId: string;
-
-  year: number;
-
-  month: number;
-}
-
-export function useExpenses({
-  companyId,
-  year,
-  month,
-}: UseExpensesParams) {
+export function useExpenses({ companyId }: { companyId: string }) {
   const [expenses, setExpenses] =
     useState<Expense[]>([]);
 
@@ -44,21 +32,13 @@ export function useExpenses({
         const data =
           await expenseDI
             .getExpensesUseCase
-            .execute(
-              companyId,
-              year,
-              month
-            );
+            .execute(companyId);
 
         setExpenses(data);
       } finally {
         setLoading(false);
       }
-    }, [
-      companyId,
-      year,
-      month,
-    ]);
+    }, [companyId]);
 
   useEffect(() => {
     loadExpenses();

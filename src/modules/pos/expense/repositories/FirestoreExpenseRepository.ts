@@ -144,7 +144,7 @@ export class FirestoreExpenseRepository
 
         } as Expense;
       }
-    );
+    ).sort((a, b) => b.date.getTime() - a.date.getTime());
   }
 
   async getByMonth(
