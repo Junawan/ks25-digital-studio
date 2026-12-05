@@ -1,5 +1,7 @@
 export type AttendanceStage = "checkIn" | "breakOut" | "breakIn" | "checkOut";
 export type LeaveStatus = "Menunggu" | "Disetujui" | "Ditolak";
+export type LeaveRequestType = "cuti" | "izin" | "sakit";
+export type LeaveDuration = "full-day" | "half-day";
 
 export interface AttendancePunch {
   stage: AttendanceStage;
@@ -62,6 +64,12 @@ export interface LeaveRequest {
   employeeName: string;
   dates: string[];
   reason: string;
+  requestType?: LeaveRequestType;
+  duration?: LeaveDuration;
+  timing?: "masuk-siang" | "pulang-lebih-awal";
+  proofUrl?: string;
+  proofFileName?: string;
+  proofNeedsUpdate?: boolean;
   status: LeaveStatus;
   adminNote?: string;
   updatedAt?: Date;

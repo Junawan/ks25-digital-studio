@@ -87,6 +87,12 @@ export const attendanceRepository = {
     await uploadBytes(target, compressedFile, { contentType: "image/jpeg" });
     return getDownloadURL(target);
   },
+  async uploadLeaveProof(companyId: string, nik: string, file: Blob) {
+    const compressedFile = await compressSelfie(file);
+    const target = ref(storage, `attendance/${companyId}/leave/${encodeURIComponent(nik)}_${Date.now()}.jpg`);
+    await uploadBytes(target, compressedFile, { contentType: "image/jpeg" });
+    return getDownloadURL(target);
+  },
   async articles(companyId: string): Promise<AttendanceArticle[]> {
     try {
       const snapshot = await getDocs(query(collection(db, COLLECTIONS.articles), where("companyId", "==", companyId), orderBy("createdAt", "desc")));
@@ -116,6 +122,7 @@ export const attendanceRepository = {
     }
   },
   addLeave: (data: Omit<LeaveRequest, "id" | "createdAt">) => addDoc(collection(db, COLLECTIONS.leave), { ...data, employeeNik: normalized(data.employeeNik), createdAt: new Date() }),
+  updateLeaveProof: (id: string, proofUrl: string, proofFileName: string) => updateDoc(doc(db, COLLECTIONS.leave, id), { proofUrl, proofFileName, proofNeedsUpdate: false, updatedAt: new Date() }),
   updateLeaveStatus: (id: string, status: LeaveStatus) => updateDoc(doc(db, COLLECTIONS.leave, id), { status, updatedAt: new Date() }),
   updateEmployeeHireDate: async (companyId: string, nik: string, hireDate: string) => {
     const profile = doc(db, COLLECTIONS.employees, profileId(companyId, nik));
