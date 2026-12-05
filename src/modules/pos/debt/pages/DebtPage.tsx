@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import PosAdminGate from "@/modules/pos/shared/components/PosAdminGate";
 
 export default function DebtPage() {
+  const [adminAccess, setAdminAccess] = useState(false);
   const {
   debts,
   status,
@@ -42,8 +43,8 @@ export default function DebtPage() {
   payDebt,
   deleteDebt,
   updateDebtorType,
-} = useDebts();
-  const { transactions, loading: transactionsLoading, reload: reloadTransactions } = useTransactions();
+} = useDebts(adminAccess);
+  const { transactions, loading: transactionsLoading, reload: reloadTransactions } = useTransactions(adminAccess);
 
   const [search, setSearch] =
     useState("");
@@ -229,7 +230,7 @@ async function handleDeleteConfirm(
   }
 
   return (
-  <PosAdminGate fallback={<aside className="rounded-xl border bg-card p-4 shadow-sm md:p-6"><DebtForm loading={loading} onSubmit={handleCreateDebt} /></aside>}>
+  <PosAdminGate onAccessChange={setAdminAccess} fallback={<aside className="rounded-xl border bg-card p-4 shadow-sm md:p-6"><DebtForm loading={loading} onSubmit={handleCreateDebt} /></aside>}>
   <>
     <div className="space-y-6">
       <div>

@@ -16,17 +16,7 @@ async function hashPin(pin: string, salt: Uint8Array) {
   return toHex(new Uint8Array(out));
 }
 
-export function usePosAdminAccess() {
-  const { workspace } = useWorkspace();
-  const companyId = workspace?.company.id;
-  const privileged = workspace?.user.role === "owner" || workspace?.user.role === "admin";
-  const [allowed, setAllowed] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => { setAllowed(privileged); }, [privileged, companyId]);
-  return { allowed: allowed || privileged, ready, setReady, companyId };
-}
-
-export default function PosAdminGate({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
+export default function PosAdminGate({ children, fallback, onAccessChange }: { children: ReactNode; fallback?: ReactNode; onAccessChange?: (allowed: boolean) => void }) {
   const { workspace } = useWorkspace();
   const companyId = workspace?.company.id;
   const privileged = workspace?.user.role === "owner" || workspace?.user.role === "admin";
@@ -34,7 +24,7 @@ export default function PosAdminGate({ children, fallback }: { children: ReactNo
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  useEffect(() => { setAllowed(privileged); }, [privileged, companyId]);
+  useEffect(() => { setAllowed(privileged); onAccessChange?.(privileged); }, [privileged, companyId, onAccessChange]);
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (!companyId) return;
     setLoading(true); setError("");
@@ -44,7 +34,7 @@ export default function PosAdminGate({ children, fallback }: { children: ReactNo
       const data = snapshot.data();
       const salt = Uint8Array.from((String(data.salt).match(/.{1,2}/g) || []).map((x) => parseInt(x, 16)));
       if (await hashPin(pin, salt) !== data.hash) { setError("PIN admin tidak sesuai."); return; }
-      setAllowed(true);
+      setAllowed(true); onAccessChange?.(true);
     } catch { setError("PIN belum dapat diverifikasi. Periksa koneksi lalu coba lagi."); }
     finally { setLoading(false); }
   }

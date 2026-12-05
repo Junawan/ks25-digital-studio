@@ -11,7 +11,7 @@ import { useWorkspace } from "@/core/workspace/WorkspaceProvider";
 import { transactionDI } from "../di/transaction";
 import { Transaction } from "../types/transaction";
 
-export function useTransactions() {
+export function useTransactions(enabled = true) {
   const { workspace } =
     useWorkspace();
 
@@ -29,7 +29,7 @@ export function useTransactions() {
 
   const load = useCallback(
     async () => {
-      if (!companyId) {
+      if (!companyId || !enabled) {
         setTransactions([]);
         setLoading(false);
         return;
@@ -60,7 +60,7 @@ export function useTransactions() {
         setLoading(false);
       }
     },
-    [companyId]
+    [companyId, enabled]
   );
 
   useEffect(() => {

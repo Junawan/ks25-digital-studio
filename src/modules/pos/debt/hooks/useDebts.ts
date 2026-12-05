@@ -15,7 +15,7 @@ import {
 
 import { debtDI } from "../di";
 
-export function useDebts() {
+export function useDebts(enabled = true) {
   const {
     workspace,
     loading: workspaceLoading,
@@ -40,7 +40,7 @@ export function useDebts() {
 
   const loadDebts =
     useCallback(async () => {
-      if (!companyId) {
+      if (!companyId || !enabled) {
         setDebts([]);
         setLoading(false);
         return;
@@ -74,16 +74,18 @@ export function useDebts() {
     }, [
       companyId,
       status,
+      enabled,
     ]);
 
   useEffect(() => {
-    if (workspaceLoading) {
+    if (workspaceLoading || !enabled) {
       return;
     }
 
     loadDebts();
   }, [
     workspaceLoading,
+    enabled,
     loadDebts,
   ]);
 

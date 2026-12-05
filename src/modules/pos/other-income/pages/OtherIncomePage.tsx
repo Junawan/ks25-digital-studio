@@ -41,6 +41,7 @@ import { OtherIncome }
 import PosAdminGate from "@/modules/pos/shared/components/PosAdminGate";
 
 export default function OtherIncomePage() {
+  const [adminAccess, setAdminAccess] = useState(false);
 
   const {
     incomes,
@@ -50,7 +51,7 @@ export default function OtherIncomePage() {
     create,
     update,
     remove,
-  } = useOtherIncomes();
+  } = useOtherIncomes({ enabled: adminAccess });
 
   const [
     selectedMonth,
@@ -234,7 +235,7 @@ export default function OtherIncomePage() {
   }
 
   return (
-    <PosAdminGate fallback={<Card><CardHeader><CardTitle>Tambah Pemasukan</CardTitle></CardHeader><CardContent><OtherIncomeForm loading={saving} onSubmit={handleSubmit} /></CardContent></Card>}>
+    <PosAdminGate onAccessChange={setAdminAccess} fallback={<Card><CardHeader><CardTitle>Tambah Pemasukan</CardTitle></CardHeader><CardContent><OtherIncomeForm loading={saving} onSubmit={handleSubmit} /></CardContent></Card>}>
     <div className="space-y-6">
 
       <PageHeader

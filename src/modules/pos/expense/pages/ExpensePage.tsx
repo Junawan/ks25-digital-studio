@@ -56,6 +56,7 @@ function getCurrentMonth() {
 }
 
 export default function ExpensePage() {
+  const [adminAccess, setAdminAccess] = useState(false);
 
   const {
     workspace,
@@ -128,6 +129,7 @@ export default function ExpensePage() {
     reload,
   } = useExpenses({
     companyId,
+    enabled: adminAccess,
   });
 
   const monthlyExpenses = useMemo(() => expenses.filter((expense) =>
@@ -292,7 +294,7 @@ export default function ExpensePage() {
   }
 
   return (
-    <PosAdminGate fallback={<Card><CardHeader><CardTitle>Tambah Pengeluaran</CardTitle></CardHeader><CardContent><ExpenseForm loading={saving} onSubmit={handleSubmit} /></CardContent></Card>}>
+    <PosAdminGate onAccessChange={setAdminAccess} fallback={<Card><CardHeader><CardTitle>Tambah Pengeluaran</CardTitle></CardHeader><CardContent><ExpenseForm loading={saving} onSubmit={handleSubmit} /></CardContent></Card>}>
 
     <div className="space-y-6">
 

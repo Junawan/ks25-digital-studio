@@ -11,7 +11,7 @@ import { useWorkspace } from "@/core/workspace/WorkspaceProvider";
 import { otherIncomeDI } from "../di/otherIncome";
 import { OtherIncome } from "../types/otherIncome";
 
-export function useOtherIncomes() {
+export function useOtherIncomes({ enabled = true }: { enabled?: boolean } = {}) {
   const { workspace } =
     useWorkspace();
 
@@ -36,7 +36,7 @@ export function useOtherIncomes() {
   const load =
     useCallback(async () => {
 
-      if (!companyId) {
+      if (!companyId || !enabled) {
         setIncomes([]);
         setLoading(false);
         return;
@@ -70,7 +70,7 @@ export function useOtherIncomes() {
         setLoading(false);
       }
 
-    }, [companyId]);
+    }, [companyId, enabled]);
 
   useEffect(() => {
     void load();

@@ -10,7 +10,7 @@ import { Expense } from "../types/expense";
 
 import { expenseDI } from "../di/expense";
 
-export function useExpenses({ companyId }: { companyId: string }) {
+export function useExpenses({ companyId, enabled = true }: { companyId: string; enabled?: boolean }) {
   const [expenses, setExpenses] =
     useState<Expense[]>([]);
 
@@ -19,7 +19,7 @@ export function useExpenses({ companyId }: { companyId: string }) {
 
   const loadExpenses =
     useCallback(async () => {
-      if (!companyId) {
+      if (!companyId || !enabled) {
         setExpenses([]);
         setLoading(false);
 
@@ -38,7 +38,7 @@ export function useExpenses({ companyId }: { companyId: string }) {
       } finally {
         setLoading(false);
       }
-    }, [companyId]);
+    }, [companyId, enabled]);
 
   useEffect(() => {
     loadExpenses();
