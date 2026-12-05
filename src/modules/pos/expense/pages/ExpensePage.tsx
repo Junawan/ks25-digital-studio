@@ -45,6 +45,7 @@ from "../hooks/useExpenses";
 
 import { Expense }
 from "../types/expense";
+import PosAdminGate from "@/modules/pos/shared/components/PosAdminGate";
 
 function getCurrentYear() {
   return new Date().getFullYear();
@@ -291,6 +292,7 @@ export default function ExpensePage() {
   }
 
   return (
+    <PosAdminGate fallback={<Card><CardHeader><CardTitle>Tambah Pengeluaran</CardTitle></CardHeader><CardContent><ExpenseForm loading={saving} onSubmit={handleSubmit} /></CardContent></Card>}>
 
     <div className="space-y-6">
 
@@ -515,6 +517,7 @@ export default function ExpensePage() {
       </Card>
 
     </div>
+    </PosAdminGate>
 
   );
 }

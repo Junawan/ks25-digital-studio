@@ -38,6 +38,7 @@ import { useOtherIncomes }
 
 import { OtherIncome }
   from "../types/otherIncome";
+import PosAdminGate from "@/modules/pos/shared/components/PosAdminGate";
 
 export default function OtherIncomePage() {
 
@@ -233,6 +234,7 @@ export default function OtherIncomePage() {
   }
 
   return (
+    <PosAdminGate fallback={<Card><CardHeader><CardTitle>Tambah Pemasukan</CardTitle></CardHeader><CardContent><OtherIncomeForm loading={saving} onSubmit={handleSubmit} /></CardContent></Card>}>
     <div className="space-y-6">
 
       <PageHeader
@@ -418,6 +420,7 @@ export default function OtherIncomePage() {
         )}
 
     </div>
+    </PosAdminGate>
   );
 }
 

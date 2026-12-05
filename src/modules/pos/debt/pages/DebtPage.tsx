@@ -29,6 +29,7 @@ import type { Transaction, PaymentMethod } from "@/modules/pos/transaction/types
 import { transactionDI } from "@/modules/pos/transaction/di/transaction";
 import SettlementDialog from "@/modules/pos/transaction/components/SettlementDialog";
 import { toast } from "sonner";
+import PosAdminGate from "@/modules/pos/shared/components/PosAdminGate";
 
 export default function DebtPage() {
   const {
@@ -228,6 +229,7 @@ async function handleDeleteConfirm(
   }
 
   return (
+  <PosAdminGate fallback={<aside className="rounded-xl border bg-card p-4 shadow-sm md:p-6"><DebtForm loading={loading} onSubmit={handleCreateDebt} /></aside>}>
   <>
     <div className="space-y-6">
       <div>
@@ -386,5 +388,6 @@ async function handleDeleteConfirm(
       }
     />
   </>
+  </PosAdminGate>
 );
 }
