@@ -47,4 +47,10 @@ export const MODULE_INFO: Record<string, ModuleInfo> = {
     description: "Website Toko Online",
     route: "/online-store",
   },
+
+  omnichannel: {
+    name: "KS25 Omnichannel",
+    description: "Kelola katalog pusat dan persiapkan sinkronisasi toko marketplace.",
+    route: "/omnichannel",
+  },
 };

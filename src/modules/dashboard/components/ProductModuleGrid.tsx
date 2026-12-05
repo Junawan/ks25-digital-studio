@@ -4,9 +4,9 @@ import ProductModuleCard from "./ProductModuleCard";
 import { dashboardProducts } from "../dashboard.data";
 
 export default function ProductModuleGrid() {
-  const moduleOrder = ["pos", "attendance", "packflow", "live-assistant", "invitation"];
+  const moduleOrder = ["pos", "attendance", "packflow", "omnichannel", "live-assistant", "invitation"];
   const readyProducts = dashboardProducts
-    .filter((product) => product.ready)
+    .filter((product) => product.ready || product.moduleId === "omnichannel")
     .sort((first, second) => moduleOrder.indexOf(first.moduleId) - moduleOrder.indexOf(second.moduleId));
 
   return (

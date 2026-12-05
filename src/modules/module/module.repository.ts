@@ -75,6 +75,15 @@ export class ModuleRepository {
       });
     }
 
+    if (!installedInMarketplace.some((item) => item.moduleId === "omnichannel")) {
+      installedInMarketplace.push({
+        moduleId: "omnichannel", code: "OMNICHANNEL", name: "KS25 Omnichannel",
+        description: "Kelola katalog pusat dan persiapkan sinkronisasi toko marketplace.",
+        icon: "store", category: "business", active: true,
+        createdAt: new Date(), updatedAt: new Date(),
+      });
+    }
+
     return installedInMarketplace;
 
   }

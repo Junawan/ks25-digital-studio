@@ -54,6 +54,7 @@ const available =
 
 const comingSoon =
   !product.ready;
+const isOmnichannel = product.moduleId === "omnichannel";
 
   const {
   install,
@@ -87,6 +88,8 @@ function getModuleRoute(
       return "/packflow";
     case "attendance":
       return "/attendance";
+    case "omnichannel":
+      return "/omnichannel";
     case "invitation":
       return "/invitation";
 
@@ -186,11 +189,7 @@ async function pinShortcut() {
     <div
   role="button"
   tabIndex={0}
-  onClick={()=>
-    router.push(
-      `/dashboard/apps/${product.moduleId}`
-    )
-  }
+  onClick={()=> router.push(isOmnichannel ? "/omnichannel" : `/dashboard/apps/${product.moduleId}`)}
   onKeyDown={(e)=>{
 
     if(
@@ -198,9 +197,7 @@ async function pinShortcut() {
       e.key===" "
     ){
 
-      router.push(
-        `/dashboard/apps/${product.moduleId}`
-      );
+      router.push(isOmnichannel ? "/omnichannel" : `/dashboard/apps/${product.moduleId}`);
 
     }
 
@@ -286,7 +283,7 @@ async function pinShortcut() {
     </Badge>
   )}
 
-  {product.status === "beta" && (
+  {(product.status === "beta" || isOmnichannel) && (
     <Badge
       variant="outline"
       className="
@@ -295,13 +292,13 @@ async function pinShortcut() {
         text-amber-700
       "
     >
-      🧪 Beta
+      {isOmnichannel ? "Dalam Pengembangan" : "🧪 Beta"}
     </Badge>
   )}
 
 </div>
 
-{product.status === "beta" && (
+{product.status === "beta" && !isOmnichannel && (
 
   <div
     className="
@@ -353,9 +350,9 @@ async function pinShortcut() {
 
 </div>
 
-        {(installed || available) && (
+        {(isOmnichannel || installed || available) && (
           <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-  {installed ? <Button
+  {isOmnichannel ? <Button asChild className="h-9 flex-1 bg-violet-600 hover:bg-violet-700"><Link href="/omnichannel">Buka pengenalan</Link></Button> : installed ? <Button
     asChild
     className="h-9 flex-1 bg-emerald-600 hover:bg-emerald-700"
   >

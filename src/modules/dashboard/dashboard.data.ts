@@ -607,4 +607,49 @@ export const dashboardProducts: DashboardProduct[] = [
 
 },
 
+  {
+  moduleId: "omnichannel",
+
+  name: "KS25 Omnichannel",
+
+  description:
+    "Pusat pengelolaan toko Shopee, TikTok Shop, dan marketplace lainnya.",
+
+  longDescription:
+    "KS25 Omnichannel dirancang untuk membantu pemilik toko mengelola beberapa kanal marketplace dari satu tempat. Integrasi dan fitur pengelolaan sedang disiapkan sambil menunggu persetujuan akses platform.",
+
+  version: "Dalam Pengembangan",
+
+  image: "/images/modules/store2.png",
+
+  heroImage: "/images/modules/store2.png",
+
+  screenshots: [],
+
+  logo: "/images/modules/store2.png",
+
+  category: "sales",
+
+  color: "from-orange-500 to-rose-600",
+
+  ready: true,
+
+  route: "/omnichannel",
+
+  features: [
+    { icon: "🏪", title: "Banyak Toko", description: "Rencanakan pengelolaan beberapa toko online dari satu dashboard." },
+    { icon: "🛍️", title: "Berbagai Marketplace", description: "Dukungan kanal seperti Shopee dan TikTok Shop sedang disiapkan." },
+    { icon: "🔄", title: "Sinkronisasi Terpusat", description: "Siapkan alur perubahan produk dan promo untuk kanal yang terhubung." },
+  ],
+
+  workflows: [],
+
+  tutorials: [],
+
+  faq: [],
+
+  status: "beta",
+
+},
+
 ];
