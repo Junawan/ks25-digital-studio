@@ -230,7 +230,7 @@ async function handleDeleteConfirm(
   }
 
   return (
-  <PosAdminGate onAccessChange={setAdminAccess} fallback={<aside className="rounded-xl border bg-card p-4 shadow-sm md:p-6"><DebtForm loading={loading} onSubmit={handleCreateDebt} /></aside>}>
+  <PosAdminGate onAccessChange={setAdminAccess}>
   <>
     <div className="space-y-6">
       <div>
