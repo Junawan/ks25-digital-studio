@@ -684,7 +684,7 @@ async function handleCheckout() {
     return;
   }
 
-  if (customer.trim() && !customerPhone.trim()) {
+  if (customer.trim() && !customerPhone.trim() && !keterangan.trim().startsWith("Pesanan QR ")) {
     toast.error("Nomor HP pelanggan wajib diisi.");
     return;
   }
