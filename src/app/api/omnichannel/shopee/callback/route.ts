@@ -50,7 +50,7 @@ export async function GET(request: Request) {
       cache: "no-store",
     });
     const tokenPayload = await tokenResponse.json().catch(() => null) as {
-      access_token?: unknown; refresh_token?: unknown; expire_in?: unknown; shop_id?: unknown; error?: unknown;
+      access_token?: unknown; refresh_token?: unknown; expire_in?: unknown; refresh_token_expire_in?: unknown; shop_id?: unknown; error?: unknown;
     } | null;
     if (!tokenResponse.ok || !tokenPayload || typeof tokenPayload.access_token !== "string"
       || typeof tokenPayload.refresh_token !== "string") {
@@ -59,6 +59,7 @@ export async function GET(request: Request) {
     }
 
     const expiresIn = typeof tokenPayload.expire_in === "number" ? tokenPayload.expire_in : 4 * 60 * 60;
+    const refreshExpiresIn = typeof tokenPayload.refresh_token_expire_in === "number" ? tokenPayload.refresh_token_expire_in : 30 * 24 * 60 * 60;
     const resolvedShopId = typeof tokenPayload.shop_id === "number" ? tokenPayload.shop_id : shopId;
     const docId = `${stateData.companyId}_${resolvedShopId}`;
     await getAdminDb().collection("omnichannel_shopee_tokens").doc(docId).set({
@@ -69,6 +70,7 @@ export async function GET(request: Request) {
       accessToken: tokenPayload.access_token,
       refreshToken: tokenPayload.refresh_token,
       accessTokenExpiresAt: Timestamp.fromMillis(Date.now() + expiresIn * 1000),
+      refreshTokenExpiresAt: Timestamp.fromMillis(Date.now() + refreshExpiresIn * 1000),
       updatedAt: Timestamp.now(),
     }, { merge: true });
 

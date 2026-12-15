@@ -1,0 +1,182 @@
+import { createHmac } from "node:crypto";
+import { Timestamp } from "firebase-admin/firestore";
+import { getAdminDb } from "@/core/firebase/admin";
+import { verifyFirebaseIdToken } from "@/core/firebase/verifyIdToken";
+import { getShopeeSandboxConfig } from "@/modules/omnichannel/shopee/config";
+
+export const runtime = "nodejs";
+
+const API_HOST = "https://openplatform.sandbox.test-stable.shopee.sg";
+const ITEM_LIST_PATH = "/api/v2/product/get_item_list";
+const ITEM_INFO_PATH = "/api/v2/product/get_item_base_info";
+const REFRESH_PATH = "/api/v2/auth/access_token/get";
+
+type ShopeeEnvelope<T> = { error?: string; message?: string; request_id?: string; response?: T };
+type ShopTokenDoc = {
+  companyId: string;
+  shopId: number;
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresAt?: Timestamp;
+  refreshTokenExpiresAt?: Timestamp;
+};
+
+function signature(partnerId: string, path: string, timestamp: number, partnerKey: string, accessToken?: string, shopId?: string) {
+  const base = `${partnerId}${path}${timestamp}${accessToken ?? ""}${shopId ?? ""}`;
+  return createHmac("sha256", partnerKey).update(base).digest("hex");
+}
+
+async function signedGet<T>(path: string, config: { partnerId: string; partnerKey: string }, token: ShopTokenDoc, params: Record<string, string>) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const url = new URL(path, API_HOST);
+  url.searchParams.set("partner_id", config.partnerId);
+  url.searchParams.set("timestamp", String(timestamp));
+  url.searchParams.set("access_token", token.accessToken);
+  url.searchParams.set("shop_id", String(token.shopId));
+  url.searchParams.set("sign", signature(config.partnerId, path, timestamp, config.partnerKey, token.accessToken, String(token.shopId)));
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  const payload = await response.json().catch(() => null) as ShopeeEnvelope<T> | null;
+  if (!response.ok || !payload || payload.error) {
+    const error = new Error("shopee_api_error");
+    (error as Error & { requestId?: string }).requestId = payload?.request_id;
+    throw error;
+  }
+  return payload.response;
+}
+
+async function refreshToken(token: ShopTokenDoc, config: { partnerId: string; partnerKey: string }) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const url = new URL(REFRESH_PATH, API_HOST);
+  url.searchParams.set("partner_id", config.partnerId);
+  url.searchParams.set("timestamp", String(timestamp));
+  url.searchParams.set("sign", signature(config.partnerId, REFRESH_PATH, timestamp, config.partnerKey));
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ partner_id: Number(config.partnerId), shop_id: token.shopId, refresh_token: token.refreshToken }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  const payload = await response.json().catch(() => null) as {
+    access_token?: unknown; refresh_token?: unknown; expire_in?: unknown; refresh_token_expire_in?: unknown; error?: unknown; request_id?: unknown;
+  } | null;
+  if (!response.ok || !payload || typeof payload.access_token !== "string" || typeof payload.refresh_token !== "string") {
+    const error = new Error("shopee_refresh_failed");
+    (error as Error & { requestId?: string }).requestId = typeof payload?.request_id === "string" ? payload.request_id : undefined;
+    throw error;
+  }
+  return {
+    ...token,
+    accessToken: payload.access_token,
+    refreshToken: payload.refresh_token,
+    accessTokenExpiresAt: Timestamp.fromMillis(Date.now() + (typeof payload.expire_in === "number" ? payload.expire_in : 14_400) * 1000),
+    ...(typeof payload.refresh_token_expire_in === "number"
+      ? { refreshTokenExpiresAt: Timestamp.fromMillis(Date.now() + payload.refresh_token_expire_in * 1000) }
+      : {}),
+  };
+}
+
+function safeNumber(value: unknown, fallback = 0) {
+  const number = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+export async function POST(request: Request) {
+  const config = getShopeeSandboxConfig();
+  if (!config) return Response.json({ error: "shopee_setup_incomplete" }, { status: 503 });
+
+  const authorization = request.headers.get("authorization") ?? "";
+  const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!idToken) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+  try {
+    const identity = await verifyFirebaseIdToken(idToken);
+    const db = getAdminDb();
+    const userSnapshot = await db.collection("users").doc(identity.uid).get();
+    const user = userSnapshot.data();
+    if (!userSnapshot.exists || user?.status !== "active" || typeof user.companyId !== "string" || !user.companyId) {
+      return Response.json({ error: "workspace_unavailable" }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown } | null;
+    const shopId = typeof body?.shopId === "string" && /^\d+$/.test(body.shopId) ? Number(body.shopId) : NaN;
+    if (!Number.isSafeInteger(shopId)) return Response.json({ error: "invalid_shop" }, { status: 400 });
+
+    const tokenRef = db.collection("omnichannel_shopee_tokens").doc(`${user.companyId}_${shopId}`);
+    const tokenSnapshot = await tokenRef.get();
+    if (!tokenSnapshot.exists) return Response.json({ error: "shop_not_connected" }, { status: 404 });
+    let token = tokenSnapshot.data() as ShopTokenDoc;
+    if (token.companyId !== user.companyId || token.shopId !== shopId || !token.accessToken || !token.refreshToken) {
+      return Response.json({ error: "shop_not_connected" }, { status: 404 });
+    }
+
+    if (token.accessTokenExpiresAt?.toMillis && token.accessTokenExpiresAt.toMillis() < Date.now() + 90_000) {
+      token = await refreshToken(token, config);
+      await tokenRef.set({
+        accessToken: token.accessToken,
+        refreshToken: token.refreshToken,
+        accessTokenExpiresAt: token.accessTokenExpiresAt,
+        ...(token.refreshTokenExpiresAt ? { refreshTokenExpiresAt: token.refreshTokenExpiresAt } : {}),
+        updatedAt: Timestamp.now(),
+      }, { merge: true });
+    }
+
+    const offset = body && typeof body.offset === "number" && Number.isSafeInteger(body.offset) && body.offset >= 0 ? body.offset : 0;
+    const pageSize = 50;
+    const list = await signedGet<{
+      item?: Array<{ item_id: number | string; item_status?: string; update_time?: number }>;
+      item_list?: Array<{ item_id: number | string; item_status?: string; update_time?: number }>;
+      has_next_page?: boolean;
+      total_count?: number;
+      next_offset?: number;
+    }>(ITEM_LIST_PATH, config, token, { offset: String(offset), page_size: String(pageSize), item_status: "NORMAL" });
+    const itemIds = (list?.item ?? list?.item_list ?? []).map((item) => String(item.item_id)).filter((id) => /^\d+$/.test(id));
+
+    type ProductInfo = {
+      item_id?: number | string;
+      item_name?: string;
+      item_sku?: string;
+      item_status?: string;
+      update_time?: number;
+      images?: { image_url_list?: string[] };
+      image?: { image_url_list?: string[] };
+      price_info?: { current_price?: number; original_price?: number }[] | { current_price?: number; original_price?: number };
+      normal_stock?: number;
+      stock_info_v2?: { summary_info?: { total_available_stock?: number }; seller_stock?: Array<{ stock?: number }> };
+    };
+    let details: ProductInfo[] = [];
+    if (itemIds.length) {
+      const info = await signedGet<{ item_list?: ProductInfo[] }>(ITEM_INFO_PATH, config, token, { item_id_list: itemIds.join(",") });
+      details = info?.item_list ?? [];
+    }
+
+    const products = details.map((item) => {
+      const priceInfo = Array.isArray(item.price_info) ? item.price_info[0] : item.price_info;
+      const sellerStock = item.stock_info_v2?.seller_stock?.reduce((sum, entry) => sum + safeNumber(entry.stock), 0);
+      return {
+        itemId: String(item.item_id ?? ""),
+        name: String(item.item_name ?? "Produk tanpa nama"),
+        sku: String(item.item_sku ?? ""),
+        status: String(item.item_status ?? "NORMAL"),
+        price: safeNumber(priceInfo?.current_price ?? priceInfo?.original_price),
+        stock: safeNumber(item.stock_info_v2?.summary_info?.total_available_stock, sellerStock ?? safeNumber(item.normal_stock)),
+        imageUrl: item.images?.image_url_list?.[0] ?? item.image?.image_url_list?.[0] ?? "",
+        updatedAt: typeof item.update_time === "number" ? new Date(item.update_time * 1000).toISOString() : null,
+      };
+    });
+
+    return Response.json({
+      products,
+      totalCount: typeof list?.total_count === "number" ? list.total_count : products.length,
+      hasNextPage: list?.has_next_page === true,
+      nextOffset: typeof list?.next_offset === "number" ? list.next_offset : offset + itemIds.length,
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const requestId = error && typeof error === "object" && "requestId" in error ? String(error.requestId ?? "") : "";
+    const reason = error instanceof Error && error.message === "shopee_refresh_failed" ? "shopee_refresh_failed"
+      : error instanceof Error && error.message === "shopee_api_error" ? "shopee_api_error"
+        : "catalog_load_failed";
+    return Response.json({ error: reason, ...(requestId ? { requestId } : {}) }, { status: 502 });
+  }
+}
