@@ -616,7 +616,7 @@ export const dashboardProducts: DashboardProduct[] = [
     "Pusat pengelolaan toko Shopee, TikTok Shop, dan marketplace lainnya.",
 
   longDescription:
-    "KS25 Omnichannel dirancang untuk membantu pemilik toko mengelola beberapa kanal marketplace dari satu tempat. Integrasi dan fitur pengelolaan sedang disiapkan sambil menunggu persetujuan akses platform.",
+    "KS25 Omnichannel membantu pemilik toko menyiapkan pengelolaan beberapa kanal marketplace dari satu tempat. Akun Shopee Open Platform sudah disetujui; langkah berikutnya adalah membuat aplikasi, mengatur callback, dan menghubungkan toko.",
 
   version: "Dalam Pengembangan",
 
@@ -638,7 +638,7 @@ export const dashboardProducts: DashboardProduct[] = [
 
   features: [
     { icon: "🏪", title: "Banyak Toko", description: "Rencanakan pengelolaan beberapa toko online dari satu dashboard." },
-    { icon: "🛍️", title: "Berbagai Marketplace", description: "Dukungan kanal seperti Shopee dan TikTok Shop sedang disiapkan." },
+    { icon: "🛍️", title: "Integrasi Shopee", description: "Siapkan aplikasi Open Platform dan otorisasi toko Shopee." },
     { icon: "🔄", title: "Sinkronisasi Terpusat", description: "Siapkan alur perubahan produk dan promo untuk kanal yang terhubung." },
   ],
 
