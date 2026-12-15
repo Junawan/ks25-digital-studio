@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Circle, ExternalLink, KeyRound, PlugZap, Store } from "lucide-react";
 import ShopeeConnectButton from "../components/ShopeeConnectButton";
+import ShopeeConnectedShops from "../components/ShopeeConnectedShops";
 
 const setupSteps = [
   {
@@ -49,6 +50,8 @@ export default function OmnichannelPage() {
           {!hasRedirectUri && <p className="mt-2 text-xs text-white/85">Lengkapi domain dan URL callback terlebih dahulu untuk mengaktifkan tombol.</p>}
         </div>
       </section>
+
+      <ShopeeConnectedShops />
 
       <section className="grid gap-6 lg:grid-cols-[1.35fr_0.85fr]">
         <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
