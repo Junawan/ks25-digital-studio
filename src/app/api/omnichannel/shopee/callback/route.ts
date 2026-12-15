@@ -6,7 +6,7 @@ import { verifyShopeeState } from "@/modules/omnichannel/shopee/state";
 
 export const runtime = "nodejs";
 
-const API_HOST = "https://partner.test-stable.shopeemobile.com";
+const API_HOST = "https://openplatform.sandbox.test-stable.shopee.sg";
 const TOKEN_PATH = "/api/v2/auth/token/get";
 
 function callbackError(appOrigin: string, reason: string) {

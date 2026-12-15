@@ -6,7 +6,7 @@ import { createShopeeState } from "@/modules/omnichannel/shopee/state";
 
 export const runtime = "nodejs";
 
-const API_HOST = "https://partner.test-stable.shopeemobile.com";
+const API_HOST = "https://openplatform.sandbox.test-stable.shopee.sg";
 const AUTH_PATH = "/api/v2/shop/auth_partner";
 export async function POST(request: Request) {
   const config = getShopeeSandboxConfig();
