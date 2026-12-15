@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { getAdminDb } from "@/core/firebase/admin";
 import { verifyFirebaseIdToken } from "@/core/firebase/verifyIdToken";
 import { getShopeeSandboxConfig } from "@/modules/omnichannel/shopee/config";
@@ -5,7 +6,8 @@ import { createShopeeState } from "@/modules/omnichannel/shopee/state";
 
 export const runtime = "nodejs";
 
-const AUTH_URL = "https://open.test-stable.shopee.com/auth";
+const API_HOST = "https://partner.test-stable.shopeemobile.com";
+const AUTH_PATH = "/api/v2/shop/auth_partner";
 export async function POST(request: Request) {
   const config = getShopeeSandboxConfig();
   if (!config) return Response.json({ error: "shopee_setup_incomplete" }, { status: 503 });
@@ -23,12 +25,17 @@ export async function POST(request: Request) {
     }
 
     const state = createShopeeState(identity.uid, user.companyId, config.partnerKey);
-    const authUrl = new URL(AUTH_URL);
+    const timestamp = Math.floor(Date.now() / 1000);
+    const sign = createHmac("sha256", config.partnerKey)
+      .update(`${config.partnerId}${AUTH_PATH}${timestamp}`)
+      .digest("hex");
+    const redirect = new URL(config.redirectUri);
+    redirect.searchParams.set("state", state);
+    const authUrl = new URL(AUTH_PATH, API_HOST);
     authUrl.searchParams.set("partner_id", config.partnerId);
-    authUrl.searchParams.set("auth_type", "seller");
-    authUrl.searchParams.set("redirect_uri", config.redirectUri);
-    authUrl.searchParams.set("response_type", "code");
-    authUrl.searchParams.set("state", state);
+    authUrl.searchParams.set("timestamp", String(timestamp));
+    authUrl.searchParams.set("sign", sign);
+    authUrl.searchParams.set("redirect", redirect.toString());
     return Response.json({ url: authUrl.toString() }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "invalid_session" }, { status: 401 });
