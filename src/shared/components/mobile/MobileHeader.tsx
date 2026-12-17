@@ -20,6 +20,7 @@ import NotificationBell from "@/modules/notification/components/NotificationBell
 import NotificationDrawer
 from "@/modules/notification/components/NotificationDrawer";
 import AccountMenu from "@/modules/account/components/AccountMenu";
+import MobileDataExportRunner from "@/modules/data-export/MobileDataExportRunner";
 
 
 interface Props {
@@ -42,6 +43,7 @@ export default function MobileHeader({
 
   return (
     <>
+      <MobileDataExportRunner />
       <header
         className="
         sticky

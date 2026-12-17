@@ -8,6 +8,7 @@ import { useWorkspace } from "@/core/workspace/WorkspaceProvider";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useActiveEmployee } from "@/modules/employee-profile/EmployeeIdentityProvider";
+import DataExportSettings from "@/modules/data-export/DataExportSettings";
 
 import { CreditCard, ShieldCheck, UserRoundX, } from "lucide-react";
 
@@ -85,6 +86,8 @@ export default function AccountMenu({
         <p className="mt-1 text-xs text-muted-foreground">Pilih, tambah, atau edit profil untuk modul absensi.</p>
         <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => { openEmployeeManager(); onClose(); }}>{employee ? "Kelola / pilih pekerja" : "Pilih / tambah pekerja"}</Button>
       </div>
+
+      {mobile && <DataExportSettings companyId={company.id} />}
 
       <div className="mt-6 space-y-3">
 
