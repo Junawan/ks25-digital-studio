@@ -85,9 +85,18 @@ function safeNumber(value: unknown, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function isInvalidAccessToken(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const code = "shopeeError" in error ? String(error.shopeeError ?? "").toLowerCase() : "";
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  return ["invalid_access_token", "invalid_acceess_token", "error_auth"].includes(code)
+    || message.includes("invalid access_token");
+}
+
 export async function POST(request: Request) {
   const config = getShopeeSandboxConfig();
   if (!config) return Response.json({ error: "shopee_setup_incomplete" }, { status: 503 });
+  const apiConfig = { partnerId: config.partnerId, partnerKey: config.partnerKey };
 
   const authorization = request.headers.get("authorization") ?? "";
   const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
@@ -125,6 +134,23 @@ export async function POST(request: Request) {
       }, { merge: true });
     }
 
+    async function getWithTokenRecovery<T>(path: string, params: Record<string, string | string[]>) {
+      try {
+        return await signedGet<T>(path, apiConfig, token, params);
+      } catch (error) {
+        if (!isInvalidAccessToken(error)) throw error;
+        token = await refreshToken(token, apiConfig);
+        await tokenRef.set({
+          accessToken: token.accessToken,
+          refreshToken: token.refreshToken,
+          accessTokenExpiresAt: token.accessTokenExpiresAt,
+          ...(token.refreshTokenExpiresAt ? { refreshTokenExpiresAt: token.refreshTokenExpiresAt } : {}),
+          updatedAt: Timestamp.now(),
+        }, { merge: true });
+        return signedGet<T>(path, apiConfig, token, params);
+      }
+    }
+
     const offset = body && typeof body.offset === "number" && Number.isSafeInteger(body.offset) && body.offset >= 0 ? body.offset : 0;
     const requestedItemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";
     if (requestedItemId && !/^\d+$/.test(requestedItemId)) return Response.json({ error: "invalid_item_id" }, { status: 400 });
@@ -140,7 +166,7 @@ export async function POST(request: Request) {
     };
     let list: ProductList = {};
     if (!requestedItemId) {
-      list = await signedGet<ProductList>(ITEM_LIST_PATH, config, token, {
+      list = await getWithTokenRecovery<ProductList>(ITEM_LIST_PATH, {
         offset: String(offset),
         page_size: String(pageSize),
         item_status: status === "ALL"
@@ -165,7 +191,7 @@ export async function POST(request: Request) {
     };
     let details: ProductInfo[] = [];
     if (itemIds.length) {
-      const info = await signedGet<{ item_list?: ProductInfo[] }>(ITEM_INFO_PATH, config, token, { item_id_list: itemIds.join(",") });
+      const info = await getWithTokenRecovery<{ item_list?: ProductInfo[] }>(ITEM_INFO_PATH, { item_id_list: itemIds.join(",") });
       details = info?.item_list ?? [];
     }
 
