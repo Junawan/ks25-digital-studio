@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "workspace_unavailable" }, { status: 403 });
     }
 
-    const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown; status?: unknown } | null;
+    const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown; status?: unknown; itemId?: unknown } | null;
     const shopId = typeof body?.shopId === "string" && /^\d+$/.test(body.shopId) ? Number(body.shopId) : NaN;
     if (!Number.isSafeInteger(shopId)) return Response.json({ error: "invalid_shop" }, { status: 400 });
 
@@ -126,24 +126,30 @@ export async function POST(request: Request) {
     }
 
     const offset = body && typeof body.offset === "number" && Number.isSafeInteger(body.offset) && body.offset >= 0 ? body.offset : 0;
+    const requestedItemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";
+    if (requestedItemId && !/^\d+$/.test(requestedItemId)) return Response.json({ error: "invalid_item_id" }, { status: 400 });
     const requestedStatus = body?.status;
     const status: "NORMAL" | "UNLIST" | "ALL" = requestedStatus === "NORMAL" || requestedStatus === "UNLIST" ? requestedStatus : "ALL";
     const pageSize = 50;
-    const list = await signedGet<{
+    type ProductList = {
       item?: Array<{ item_id: number | string; item_status?: string; update_time?: number }>;
       item_list?: Array<{ item_id: number | string; item_status?: string; update_time?: number }>;
       has_next_page?: boolean;
       total_count?: number;
       next_offset?: number;
-    }>(ITEM_LIST_PATH, config, token, {
-      offset: String(offset),
-      page_size: String(pageSize),
-      item_status: status === "ALL"
-        ? ["NORMAL", "BANNED", "UNLIST", "REVIEWING", "SELLER_DELETE", "SHOPEE_DELETE"]
-        : [status],
-    });
-    const itemEntries = list?.item ?? list?.item_list ?? [];
-    const itemIds = itemEntries.map((item) => String(item.item_id)).filter((id) => /^\d+$/.test(id));
+    };
+    let list: ProductList = {};
+    if (!requestedItemId) {
+      list = await signedGet<ProductList>(ITEM_LIST_PATH, config, token, {
+        offset: String(offset),
+        page_size: String(pageSize),
+        item_status: status === "ALL"
+          ? ["NORMAL", "BANNED", "UNLIST", "REVIEWING", "SELLER_DELETE", "SHOPEE_DELETE"]
+          : [status],
+      }) ?? {};
+    }
+    const itemEntries = list.item ?? list.item_list ?? [];
+    const itemIds = requestedItemId ? [requestedItemId] : itemEntries.map((item) => String(item.item_id)).filter((id) => /^\d+$/.test(id));
 
     type ProductInfo = {
       item_id?: number | string;
@@ -169,14 +175,16 @@ export async function POST(request: Request) {
       const item = detailsById.get(itemId);
       if (!item) return [];
       const priceInfo = Array.isArray(item.price_info) ? item.price_info[0] : item.price_info;
-      const sellerStock = item.stock_info_v2?.seller_stock?.reduce((sum, entry) => sum + safeNumber(entry.stock), 0);
+      const sellerStockEntries = item.stock_info_v2?.seller_stock;
+      const sellerStock = sellerStockEntries?.reduce((sum, entry) => sum + safeNumber(entry.stock), 0);
+      const stockValue = item.stock_info_v2?.summary_info?.total_available_stock ?? sellerStock ?? item.normal_stock;
       return {
         itemId: String(item.item_id ?? ""),
         name: String(item.item_name ?? "Produk tanpa nama"),
         sku: String(item.item_sku ?? ""),
         status: String(item.item_status ?? status),
-        price: safeNumber(priceInfo?.current_price ?? priceInfo?.original_price),
-        stock: safeNumber(item.stock_info_v2?.summary_info?.total_available_stock, sellerStock ?? safeNumber(item.normal_stock)),
+        price: priceInfo ? safeNumber(priceInfo.current_price ?? priceInfo.original_price) : null,
+        stock: stockValue === undefined ? null : safeNumber(stockValue),
         imageUrl: item.images?.image_url_list?.[0] ?? item.image?.image_url_list?.[0] ?? "",
         updatedAt: typeof item.update_time === "number" ? new Date(item.update_time * 1000).toISOString() : null,
       };
@@ -184,16 +192,16 @@ export async function POST(request: Request) {
 
     return Response.json({
       products,
-      totalCount: typeof list?.total_count === "number" ? list.total_count : products.length,
+      totalCount: requestedItemId ? products.length : typeof list.total_count === "number" ? list.total_count : products.length,
       listedCount: itemIds.length,
       detailCount: details.length,
       status,
       diagnostics: {
-        itemArrayKey: Array.isArray(list?.item) ? "item" : Array.isArray(list?.item_list) ? "item_list" : "none",
-        responseTotalCount: typeof list?.total_count === "number" ? list.total_count : null,
+        itemArrayKey: requestedItemId ? "manual_item_id" : Array.isArray(list.item) ? "item" : Array.isArray(list.item_list) ? "item_list" : "none",
+        responseTotalCount: requestedItemId ? products.length : typeof list.total_count === "number" ? list.total_count : null,
       },
-      hasNextPage: list?.has_next_page === true,
-      nextOffset: typeof list?.next_offset === "number" ? list.next_offset : offset + itemIds.length,
+      hasNextPage: requestedItemId ? false : list.has_next_page === true,
+      nextOffset: requestedItemId ? offset : typeof list.next_offset === "number" ? list.next_offset : offset + itemIds.length,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const shopeeError = error && typeof error === "object" && "shopeeError" in error ? String(error.shopeeError ?? "") : "";
