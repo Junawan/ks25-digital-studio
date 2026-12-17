@@ -26,7 +26,7 @@ function signature(partnerId: string, path: string, timestamp: number, partnerKe
   return createHmac("sha256", partnerKey).update(base).digest("hex");
 }
 
-async function signedGet<T>(path: string, config: { partnerId: string; partnerKey: string }, token: ShopTokenDoc, params: Record<string, string>) {
+async function signedGet<T>(path: string, config: { partnerId: string; partnerKey: string }, token: ShopTokenDoc, params: Record<string, string | string[]>) {
   const timestamp = Math.floor(Date.now() / 1000);
   const url = new URL(path, API_HOST);
   url.searchParams.set("partner_id", config.partnerId);
@@ -34,12 +34,15 @@ async function signedGet<T>(path: string, config: { partnerId: string; partnerKe
   url.searchParams.set("access_token", token.accessToken);
   url.searchParams.set("shop_id", String(token.shopId));
   url.searchParams.set("sign", signature(config.partnerId, path, timestamp, config.partnerKey, token.accessToken, String(token.shopId)));
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) value.forEach((entry) => url.searchParams.append(key, entry));
+    else url.searchParams.set(key, value);
+  }
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
   const payload = await response.json().catch(() => null) as ShopeeEnvelope<T> | null;
   if (!response.ok || !payload || payload.error) {
     const error = new Error("shopee_api_error");
-    (error as Error & { requestId?: string }).requestId = payload?.request_id;
+    Object.assign(error, { requestId: payload?.request_id, shopeeError: payload?.error, shopeeMessage: payload?.message });
     throw error;
   }
   return payload.response;
@@ -135,7 +138,9 @@ export async function POST(request: Request) {
     }>(ITEM_LIST_PATH, config, token, {
       offset: String(offset),
       page_size: String(pageSize),
-      ...(status === "ALL" ? {} : { item_status: status }),
+      item_status: status === "ALL"
+        ? ["NORMAL", "BANNED", "UNLIST", "REVIEWING", "SELLER_DELETE", "SHOPEE_DELETE"]
+        : [status],
     });
     const itemEntries = list?.item ?? list?.item_list ?? [];
     const itemIds = itemEntries.map((item) => String(item.item_id)).filter((id) => /^\d+$/.test(id));
@@ -191,10 +196,12 @@ export async function POST(request: Request) {
       nextOffset: typeof list?.next_offset === "number" ? list.next_offset : offset + itemIds.length,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    const shopeeError = error && typeof error === "object" && "shopeeError" in error ? String(error.shopeeError ?? "") : "";
+    const shopeeMessage = error && typeof error === "object" && "shopeeMessage" in error ? String(error.shopeeMessage ?? "").slice(0, 240) : "";
     const requestId = error && typeof error === "object" && "requestId" in error ? String(error.requestId ?? "") : "";
     const reason = error instanceof Error && error.message === "shopee_refresh_failed" ? "shopee_refresh_failed"
       : error instanceof Error && error.message === "shopee_api_error" ? "shopee_api_error"
         : "catalog_load_failed";
-    return Response.json({ error: reason, ...(requestId ? { requestId } : {}) }, { status: 502 });
+    return Response.json({ error: reason, ...(shopeeError ? { shopeeError } : {}), ...(shopeeMessage ? { shopeeMessage } : {}), ...(requestId ? { requestId } : {}) }, { status: 502 });
   }
 }

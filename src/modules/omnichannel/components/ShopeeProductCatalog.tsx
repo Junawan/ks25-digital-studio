@@ -21,7 +21,7 @@ interface CatalogResponse {
   totalCount: number;
   listedCount: number;
   detailCount: number;
-  status: "NORMAL" | "UNLIST" | "ALL";
+  status: "NORMAL" | "BANNED" | "UNLIST" | "REVIEWING" | "SELLER_DELETE" | "SHOPEE_DELETE" | "ALL";
   diagnostics: { itemArrayKey: string; responseTotalCount: number | null };
   hasNextPage: boolean;
   nextOffset: number;
@@ -38,7 +38,7 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
   const [totalCount, setTotalCount] = useState(0);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);
-  const [status, setStatus] = useState<"NORMAL" | "UNLIST" | "ALL">("ALL");
+  const [status, setStatus] = useState<CatalogResponse["status"]>("ALL");
   const [listedCount, setListedCount] = useState(0);
   const [detailCount, setDetailCount] = useState(0);
   const [diagnostics, setDiagnostics] = useState<CatalogResponse["diagnostics"]>({ itemArrayKey: "none", responseTotalCount: null });
@@ -56,10 +56,10 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
         body: JSON.stringify({ shopId, offset, status }),
         cache: "no-store",
       });
-      const payload = await response.json().catch(() => null) as (CatalogResponse & { error?: string; requestId?: string }) | null;
+      const payload = await response.json().catch(() => null) as (CatalogResponse & { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string }) | null;
       if (!response.ok || !payload || !Array.isArray(payload.products)) {
         const message = payload?.error === "shopee_api_error"
-          ? `Shopee menolak permintaan katalog${payload.requestId ? ` (ID ${payload.requestId})` : ""}.`
+          ? `Shopee menolak permintaan katalog${payload.shopeeError ? `: ${payload.shopeeError}` : ""}${payload.shopeeMessage ? ` — ${payload.shopeeMessage}` : ""}${payload.requestId ? ` (ID ${payload.requestId})` : ""}.`
           : payload?.error === "shopee_refresh_failed"
             ? "Token Shopee perlu diotorisasi ulang."
             : "Katalog Shopee gagal dimuat.";
@@ -86,10 +86,14 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
         <p className="text-xs text-muted-foreground">Katalog dibaca dari Shopee; data toko belum diubah.</p>
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground">Status produk
-            <select className="ml-2 h-9 rounded-lg border bg-background px-2 text-sm text-foreground" value={status} onChange={(event) => setStatus(event.target.value as "NORMAL" | "UNLIST" | "ALL")}>
+            <select className="ml-2 h-9 rounded-lg border bg-background px-2 text-sm text-foreground" value={status} onChange={(event) => setStatus(event.target.value as CatalogResponse["status"])}>
               <option value="ALL">Semua status</option>
               <option value="NORMAL">Aktif</option>
+              <option value="BANNED">Diblokir</option>
               <option value="UNLIST">Tidak tayang</option>
+              <option value="REVIEWING">Ditinjau</option>
+              <option value="SELLER_DELETE">Dihapus seller</option>
+              <option value="SHOPEE_DELETE">Dihapus Shopee</option>
             </select>
           </label>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadPage(0, false)} disabled={loading || !user}>
