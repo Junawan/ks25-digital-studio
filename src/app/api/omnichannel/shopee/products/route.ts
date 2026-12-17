@@ -123,7 +123,8 @@ export async function POST(request: Request) {
     }
 
     const offset = body && typeof body.offset === "number" && Number.isSafeInteger(body.offset) && body.offset >= 0 ? body.offset : 0;
-    const status = body?.status === "UNLIST" ? "UNLIST" : "NORMAL";
+    const requestedStatus = body?.status;
+    const status: "NORMAL" | "UNLIST" | "ALL" = requestedStatus === "NORMAL" || requestedStatus === "UNLIST" ? requestedStatus : "ALL";
     const pageSize = 50;
     const list = await signedGet<{
       item?: Array<{ item_id: number | string; item_status?: string; update_time?: number }>;
@@ -131,8 +132,13 @@ export async function POST(request: Request) {
       has_next_page?: boolean;
       total_count?: number;
       next_offset?: number;
-    }>(ITEM_LIST_PATH, config, token, { offset: String(offset), page_size: String(pageSize), item_status: status });
-    const itemIds = (list?.item ?? list?.item_list ?? []).map((item) => String(item.item_id)).filter((id) => /^\d+$/.test(id));
+    }>(ITEM_LIST_PATH, config, token, {
+      offset: String(offset),
+      page_size: String(pageSize),
+      ...(status === "ALL" ? {} : { item_status: status }),
+    });
+    const itemEntries = list?.item ?? list?.item_list ?? [];
+    const itemIds = itemEntries.map((item) => String(item.item_id)).filter((id) => /^\d+$/.test(id));
 
     type ProductInfo = {
       item_id?: number | string;
@@ -177,6 +183,10 @@ export async function POST(request: Request) {
       listedCount: itemIds.length,
       detailCount: details.length,
       status,
+      diagnostics: {
+        itemArrayKey: Array.isArray(list?.item) ? "item" : Array.isArray(list?.item_list) ? "item_list" : "none",
+        responseTotalCount: typeof list?.total_count === "number" ? list.total_count : null,
+      },
       hasNextPage: list?.has_next_page === true,
       nextOffset: typeof list?.next_offset === "number" ? list.next_offset : offset + itemIds.length,
     }, { headers: { "Cache-Control": "no-store" } });

@@ -21,7 +21,8 @@ interface CatalogResponse {
   totalCount: number;
   listedCount: number;
   detailCount: number;
-  status: "NORMAL" | "UNLIST";
+  status: "NORMAL" | "UNLIST" | "ALL";
+  diagnostics: { itemArrayKey: string; responseTotalCount: number | null };
   hasNextPage: boolean;
   nextOffset: number;
 }
@@ -37,9 +38,11 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
   const [totalCount, setTotalCount] = useState(0);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);
-  const [status, setStatus] = useState<"NORMAL" | "UNLIST">("NORMAL");
+  const [status, setStatus] = useState<"NORMAL" | "UNLIST" | "ALL">("ALL");
   const [listedCount, setListedCount] = useState(0);
   const [detailCount, setDetailCount] = useState(0);
+  const [diagnostics, setDiagnostics] = useState<CatalogResponse["diagnostics"]>({ itemArrayKey: "none", responseTotalCount: null });
+  const visibleProducts = products.filter((product) => status === "ALL" || product.status === status);
 
   async function loadPage(offset: number, append: boolean) {
     if (!user || loading) return;
@@ -66,6 +69,7 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
       setTotalCount(payload.totalCount);
       setListedCount(payload.listedCount);
       setDetailCount(payload.detailCount);
+      setDiagnostics(payload.diagnostics);
       setHasNextPage(payload.hasNextPage);
       setNextOffset(payload.nextOffset);
       setLoaded(true);
@@ -82,7 +86,8 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
         <p className="text-xs text-muted-foreground">Katalog dibaca dari Shopee; data toko belum diubah.</p>
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground">Status produk
-            <select className="ml-2 h-9 rounded-lg border bg-background px-2 text-sm text-foreground" value={status} onChange={(event) => setStatus(event.target.value as "NORMAL" | "UNLIST")}>
+            <select className="ml-2 h-9 rounded-lg border bg-background px-2 text-sm text-foreground" value={status} onChange={(event) => setStatus(event.target.value as "NORMAL" | "UNLIST" | "ALL")}>
+              <option value="ALL">Semua status</option>
               <option value="NORMAL">Aktif</option>
               <option value="UNLIST">Tidak tayang</option>
             </select>
@@ -95,11 +100,12 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
       </div>
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loaded && <>
-        <p className="mt-3 text-sm font-medium">{totalCount} produk {status === "NORMAL" ? "aktif" : "tidak tayang"} di toko</p>
+        <p className="mt-3 text-sm font-medium">{totalCount} produk ditemukan di toko</p>
         {!products.length && listedCount > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Shopee mengembalikan {listedCount} ID produk, tetapi detail hanya tersedia untuk {detailCount}. Coba muat ulang; bila tetap sama, koneksi API sandbox perlu diperiksa.</p>}
-        {!products.length && listedCount === 0 && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Tidak ada produk dengan status ini. Coba status “Tidak tayang” atau pastikan produk sudah disimpan di Seller Centre sandbox.</p>}
-        {products.length > 0 && <ul className="mt-2 divide-y rounded-xl border bg-white">
-          {products.map((product) => (
+        {!products.length && listedCount === 0 && <div className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground"><p>API Shopee tidak mengembalikan produk untuk pilihan ini. Jika produk terlihat di Seller Centre, periksa apakah produk berada di toko sandbox yang sama dan apakah API Open Platform memakai partner ID yang sama.</p><p className="mt-2 text-xs">Diagnostik respons: daftar {diagnostics.itemArrayKey}; total dari API {diagnostics.responseTotalCount ?? "tidak dikirim"}; status diminta {status}; Shop ID {shopId}.</p></div>}
+        {products.length > 0 && !visibleProducts.length && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Tidak ada produk dengan status ini pada hasil katalog.</p>}
+        {visibleProducts.length > 0 && <ul className="mt-2 divide-y rounded-xl border bg-white">
+          {visibleProducts.map((product) => (
             <li key={product.itemId} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{product.name}</p>
