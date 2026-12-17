@@ -3,6 +3,7 @@
 import { Label } from "@/shared/components/ui/label";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -139,6 +140,16 @@ export default function RegisterPage() {
                 ? "Memproses..."
                 : "Daftar"}
             </Button>
+
+            <p className="pt-2 text-center text-sm text-muted-foreground">
+              Sudah terdaftar?{" "}
+              <Link
+                href="/login"
+                className="font-medium text-primary hover:underline"
+              >
+                Login
+              </Link>
+            </p>
           </form>
         </CardContent>
       </Card>
