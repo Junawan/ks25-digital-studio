@@ -19,6 +19,9 @@ interface ShopeeProduct {
 interface CatalogResponse {
   products: ShopeeProduct[];
   totalCount: number;
+  listedCount: number;
+  detailCount: number;
+  status: "NORMAL" | "UNLIST";
   hasNextPage: boolean;
   nextOffset: number;
 }
@@ -34,6 +37,9 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
   const [totalCount, setTotalCount] = useState(0);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);
+  const [status, setStatus] = useState<"NORMAL" | "UNLIST">("NORMAL");
+  const [listedCount, setListedCount] = useState(0);
+  const [detailCount, setDetailCount] = useState(0);
 
   async function loadPage(offset: number, append: boolean) {
     if (!user || loading) return;
@@ -44,7 +50,7 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
       const response = await fetch("/api/omnichannel/shopee/products", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ shopId, offset }),
+        body: JSON.stringify({ shopId, offset, status }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => null) as (CatalogResponse & { error?: string; requestId?: string }) | null;
@@ -58,6 +64,8 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
       }
       setProducts((current) => append ? [...current, ...payload.products] : payload.products);
       setTotalCount(payload.totalCount);
+      setListedCount(payload.listedCount);
+      setDetailCount(payload.detailCount);
       setHasNextPage(payload.hasNextPage);
       setNextOffset(payload.nextOffset);
       setLoaded(true);
@@ -72,15 +80,24 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
     <div className="mt-3 border-t border-emerald-100 pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Katalog dibaca dari Shopee; data toko belum diubah.</p>
-        <Button type="button" variant="outline" size="sm" onClick={() => void loadPage(0, false)} disabled={loading || !user}>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs text-muted-foreground">Status produk
+            <select className="ml-2 h-9 rounded-lg border bg-background px-2 text-sm text-foreground" value={status} onChange={(event) => setStatus(event.target.value as "NORMAL" | "UNLIST")}>
+              <option value="NORMAL">Aktif</option>
+              <option value="UNLIST">Tidak tayang</option>
+            </select>
+          </label>
+          <Button type="button" variant="outline" size="sm" onClick={() => void loadPage(0, false)} disabled={loading || !user}>
           {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : loaded ? <RefreshCw className="mr-2 h-4 w-4" /> : <PackageSearch className="mr-2 h-4 w-4" />}
           {loaded ? "Muat ulang katalog" : "Muat katalog produk"}
-        </Button>
+          </Button>
+        </div>
       </div>
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loaded && <>
-        <p className="mt-3 text-sm font-medium">{totalCount} produk aktif di toko</p>
-        {!products.length && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Belum ada produk aktif di toko sandbox. Tambahkan produk di Seller Centre sandbox, lalu muat ulang katalog.</p>}
+        <p className="mt-3 text-sm font-medium">{totalCount} produk {status === "NORMAL" ? "aktif" : "tidak tayang"} di toko</p>
+        {!products.length && listedCount > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Shopee mengembalikan {listedCount} ID produk, tetapi detail hanya tersedia untuk {detailCount}. Coba muat ulang; bila tetap sama, koneksi API sandbox perlu diperiksa.</p>}
+        {!products.length && listedCount === 0 && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Tidak ada produk dengan status ini. Coba status “Tidak tayang” atau pastikan produk sudah disimpan di Seller Centre sandbox.</p>}
         {products.length > 0 && <ul className="mt-2 divide-y rounded-xl border bg-white">
           {products.map((product) => (
             <li key={product.itemId} className="flex flex-wrap items-center justify-between gap-2 p-3">

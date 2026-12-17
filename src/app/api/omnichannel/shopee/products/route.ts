@@ -99,7 +99,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "workspace_unavailable" }, { status: 403 });
     }
 
-    const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown } | null;
+    const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown; status?: unknown } | null;
     const shopId = typeof body?.shopId === "string" && /^\d+$/.test(body.shopId) ? Number(body.shopId) : NaN;
     if (!Number.isSafeInteger(shopId)) return Response.json({ error: "invalid_shop" }, { status: 400 });
 
@@ -123,6 +123,7 @@ export async function POST(request: Request) {
     }
 
     const offset = body && typeof body.offset === "number" && Number.isSafeInteger(body.offset) && body.offset >= 0 ? body.offset : 0;
+    const status = body?.status === "UNLIST" ? "UNLIST" : "NORMAL";
     const pageSize = 50;
     const list = await signedGet<{
       item?: Array<{ item_id: number | string; item_status?: string; update_time?: number }>;
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
       has_next_page?: boolean;
       total_count?: number;
       next_offset?: number;
-    }>(ITEM_LIST_PATH, config, token, { offset: String(offset), page_size: String(pageSize), item_status: "NORMAL" });
+    }>(ITEM_LIST_PATH, config, token, { offset: String(offset), page_size: String(pageSize), item_status: status });
     const itemIds = (list?.item ?? list?.item_list ?? []).map((item) => String(item.item_id)).filter((id) => /^\d+$/.test(id));
 
     type ProductInfo = {
@@ -151,14 +152,18 @@ export async function POST(request: Request) {
       details = info?.item_list ?? [];
     }
 
-    const products = details.map((item) => {
+    const detailsById = new Map(details.map((item) => [String(item.item_id ?? ""), item]));
+
+    const products = itemIds.flatMap((itemId) => {
+      const item = detailsById.get(itemId);
+      if (!item) return [];
       const priceInfo = Array.isArray(item.price_info) ? item.price_info[0] : item.price_info;
       const sellerStock = item.stock_info_v2?.seller_stock?.reduce((sum, entry) => sum + safeNumber(entry.stock), 0);
       return {
         itemId: String(item.item_id ?? ""),
         name: String(item.item_name ?? "Produk tanpa nama"),
         sku: String(item.item_sku ?? ""),
-        status: String(item.item_status ?? "NORMAL"),
+        status: String(item.item_status ?? status),
         price: safeNumber(priceInfo?.current_price ?? priceInfo?.original_price),
         stock: safeNumber(item.stock_info_v2?.summary_info?.total_available_stock, sellerStock ?? safeNumber(item.normal_stock)),
         imageUrl: item.images?.image_url_list?.[0] ?? item.image?.image_url_list?.[0] ?? "",
@@ -169,6 +174,9 @@ export async function POST(request: Request) {
     return Response.json({
       products,
       totalCount: typeof list?.total_count === "number" ? list.total_count : products.length,
+      listedCount: itemIds.length,
+      detailCount: details.length,
+      status,
       hasNextPage: list?.has_next_page === true,
       nextOffset: typeof list?.next_offset === "number" ? list.next_offset : offset + itemIds.length,
     }, { headers: { "Cache-Control": "no-store" } });
