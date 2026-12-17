@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LoaderCircle, PackageSearch, RefreshCw } from "lucide-react";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
+import type { ShopeeEnvironment } from "../shopee/config";
 
 interface ShopeeProduct {
   itemId: string;
@@ -29,7 +30,7 @@ interface CatalogResponse {
 
 const formatPrice = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 
-export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
+export default function ShopeeProductCatalog({ shopId, environment }: { shopId: string; environment: ShopeeEnvironment }) {
   const { user } = useAuth();
   const [products, setProducts] = useState<ShopeeProduct[]>([]);
   const [loading, setLoading] = useState(false);
@@ -54,7 +55,7 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
       const response = await fetch("/api/omnichannel/shopee/products", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ shopId, offset, status }),
+        body: JSON.stringify({ shopId, offset, status, environment }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => null) as (CatalogResponse & { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string }) | null;
@@ -96,7 +97,7 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
       const response = await fetch("/api/omnichannel/shopee/products", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ shopId, itemId }),
+        body: JSON.stringify({ shopId, itemId, environment }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => null) as (CatalogResponse & { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string }) | null;
@@ -160,8 +161,8 @@ export default function ShopeeProductCatalog({ shopId }: { shopId: string }) {
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loaded && <>
         <p className="mt-3 text-sm font-medium">{totalCount} produk ditemukan di toko</p>
-        {!products.length && listedCount > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Shopee mengembalikan {listedCount} ID produk, tetapi detail hanya tersedia untuk {detailCount}. Coba muat ulang; bila tetap sama, koneksi API sandbox perlu diperiksa.</p>}
-        {!products.length && listedCount === 0 && <div className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground"><p>API Shopee tidak mengembalikan produk untuk pilihan ini. Jika produk terlihat di Seller Centre, periksa apakah produk berada di toko sandbox yang sama dan apakah API Open Platform memakai partner ID yang sama.</p><p className="mt-2 text-xs">Diagnostik respons: daftar {diagnostics.itemArrayKey}; total dari API {diagnostics.responseTotalCount ?? "tidak dikirim"}; status diminta {status}; Shop ID {shopId}.</p></div>}
+        {!products.length && listedCount > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Shopee mengembalikan {listedCount} ID produk, tetapi detail hanya tersedia untuk {detailCount}. Muat ulang katalog atau periksa koneksi {environment === "live" ? "Live" : "sandbox"}.</p>}
+        {!products.length && listedCount === 0 && <div className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground"><p>API Shopee tidak mengembalikan produk untuk pilihan ini. Pastikan toko ini adalah toko yang diotorisasi pada lingkungan {environment === "live" ? "Live" : "sandbox"}.</p><p className="mt-2 text-xs">Diagnostik respons: daftar {diagnostics.itemArrayKey}; total dari API {diagnostics.responseTotalCount ?? "tidak dikirim"}; status diminta {status}; Shop ID {shopId}.</p></div>}
         {products.length > 0 && !visibleProducts.length && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Tidak ada produk dengan status ini pada hasil katalog.</p>}
         {visibleProducts.length > 0 && <ul className="mt-2 divide-y rounded-xl border bg-white">
           {visibleProducts.map((product) => (

@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/core/providers/AuthProvider";
+import type { ShopeeEnvironment } from "../shopee/config";
 
 export interface ConnectedShopeeShop {
   shopId: string;
-  environment: string;
+  environment: ShopeeEnvironment;
   updatedAt: string | null;
 }
 

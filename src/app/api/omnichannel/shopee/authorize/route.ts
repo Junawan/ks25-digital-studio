@@ -1,15 +1,16 @@
 import { createHmac } from "node:crypto";
 import { getAdminDb } from "@/core/firebase/admin";
 import { verifyFirebaseIdToken } from "@/core/firebase/verifyIdToken";
-import { getShopeeSandboxConfig } from "@/modules/omnichannel/shopee/config";
+import { getShopeeEnvironmentConfig, type ShopeeEnvironment } from "@/modules/omnichannel/shopee/config";
 import { createShopeeState } from "@/modules/omnichannel/shopee/state";
 
 export const runtime = "nodejs";
 
-const API_HOST = "https://openplatform.sandbox.test-stable.shopee.sg";
 const AUTH_PATH = "/api/v2/shop/auth_partner";
 export async function POST(request: Request) {
-  const config = getShopeeSandboxConfig();
+  const body = await request.json().catch(() => null) as { environment?: unknown } | null;
+  const environment: ShopeeEnvironment = body?.environment === "live" ? "live" : "sandbox";
+  const config = getShopeeEnvironmentConfig(environment);
   if (!config) return Response.json({ error: "shopee_setup_incomplete" }, { status: 503 });
 
   const authorization = request.headers.get("authorization") ?? "";
@@ -24,14 +25,14 @@ export async function POST(request: Request) {
       return Response.json({ error: "workspace_unavailable" }, { status: 403 });
     }
 
-    const state = createShopeeState(identity.uid, user.companyId, config.partnerKey);
+    const state = createShopeeState(identity.uid, user.companyId, environment, config.partnerKey);
     const timestamp = Math.floor(Date.now() / 1000);
     const sign = createHmac("sha256", config.partnerKey)
       .update(`${config.partnerId}${AUTH_PATH}${timestamp}`)
       .digest("hex");
     const redirect = new URL(config.redirectUri);
     redirect.searchParams.set("state", state);
-    const authUrl = new URL(AUTH_PATH, API_HOST);
+    const authUrl = new URL(AUTH_PATH, config.apiHost);
     authUrl.searchParams.set("partner_id", config.partnerId);
     authUrl.searchParams.set("timestamp", String(timestamp));
     authUrl.searchParams.set("sign", sign);

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
         : null;
       return {
         shopId: String(data.shopId ?? ""),
-        environment: String(data.environment ?? "sandbox"),
+        environment: data.environment === "live" ? "live" : "sandbox",
         updatedAt,
       };
     });

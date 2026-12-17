@@ -2,11 +2,10 @@ import { createHmac } from "node:crypto";
 import { Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/core/firebase/admin";
 import { verifyFirebaseIdToken } from "@/core/firebase/verifyIdToken";
-import { getShopeeSandboxConfig } from "@/modules/omnichannel/shopee/config";
+import { getShopeeEnvironmentConfig, getShopeeShopTokenDocumentId, type ShopeeEnvironment } from "@/modules/omnichannel/shopee/config";
 
 export const runtime = "nodejs";
 
-const API_HOST = "https://openplatform.sandbox.test-stable.shopee.sg";
 const ITEM_LIST_PATH = "/api/v2/product/get_item_list";
 const ITEM_INFO_PATH = "/api/v2/product/get_item_base_info";
 const REFRESH_PATH = "/api/v2/auth/access_token/get";
@@ -15,6 +14,7 @@ type ShopeeEnvelope<T> = { error?: string; message?: string; request_id?: string
 type ShopTokenDoc = {
   companyId: string;
   shopId: number;
+  environment?: ShopeeEnvironment;
   accessToken: string;
   refreshToken: string;
   accessTokenExpiresAt?: Timestamp;
@@ -26,9 +26,9 @@ function signature(partnerId: string, path: string, timestamp: number, partnerKe
   return createHmac("sha256", partnerKey).update(base).digest("hex");
 }
 
-async function signedGet<T>(path: string, config: { partnerId: string; partnerKey: string }, token: ShopTokenDoc, params: Record<string, string | string[]>) {
+async function signedGet<T>(path: string, config: { partnerId: string; partnerKey: string; apiHost: string }, token: ShopTokenDoc, params: Record<string, string | string[]>) {
   const timestamp = Math.floor(Date.now() / 1000);
-  const url = new URL(path, API_HOST);
+  const url = new URL(path, config.apiHost);
   url.searchParams.set("partner_id", config.partnerId);
   url.searchParams.set("timestamp", String(timestamp));
   url.searchParams.set("access_token", token.accessToken);
@@ -48,9 +48,9 @@ async function signedGet<T>(path: string, config: { partnerId: string; partnerKe
   return payload.response;
 }
 
-async function refreshToken(token: ShopTokenDoc, config: { partnerId: string; partnerKey: string }) {
+async function refreshToken(token: ShopTokenDoc, config: { partnerId: string; partnerKey: string; apiHost: string }) {
   const timestamp = Math.floor(Date.now() / 1000);
-  const url = new URL(REFRESH_PATH, API_HOST);
+  const url = new URL(REFRESH_PATH, config.apiHost);
   url.searchParams.set("partner_id", config.partnerId);
   url.searchParams.set("timestamp", String(timestamp));
   url.searchParams.set("sign", signature(config.partnerId, REFRESH_PATH, timestamp, config.partnerKey));
@@ -94,9 +94,11 @@ function isInvalidAccessToken(error: unknown) {
 }
 
 export async function POST(request: Request) {
-  const config = getShopeeSandboxConfig();
+  const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown; status?: unknown; itemId?: unknown; environment?: unknown } | null;
+  const environment: ShopeeEnvironment = body?.environment === "live" ? "live" : "sandbox";
+  const config = getShopeeEnvironmentConfig(environment);
   if (!config) return Response.json({ error: "shopee_setup_incomplete" }, { status: 503 });
-  const apiConfig = { partnerId: config.partnerId, partnerKey: config.partnerKey };
+  const apiConfig = { partnerId: config.partnerId, partnerKey: config.partnerKey, apiHost: config.apiHost };
 
   const authorization = request.headers.get("authorization") ?? "";
   const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
@@ -111,15 +113,15 @@ export async function POST(request: Request) {
       return Response.json({ error: "workspace_unavailable" }, { status: 403 });
     }
 
-    const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown; status?: unknown; itemId?: unknown } | null;
     const shopId = typeof body?.shopId === "string" && /^\d+$/.test(body.shopId) ? Number(body.shopId) : NaN;
     if (!Number.isSafeInteger(shopId)) return Response.json({ error: "invalid_shop" }, { status: 400 });
 
-    const tokenRef = db.collection("omnichannel_shopee_tokens").doc(`${user.companyId}_${shopId}`);
+    const tokenRef = db.collection("omnichannel_shopee_tokens").doc(getShopeeShopTokenDocumentId(user.companyId, shopId, environment));
     const tokenSnapshot = await tokenRef.get();
     if (!tokenSnapshot.exists) return Response.json({ error: "shop_not_connected" }, { status: 404 });
     let token = tokenSnapshot.data() as ShopTokenDoc;
-    if (token.companyId !== user.companyId || token.shopId !== shopId || !token.accessToken || !token.refreshToken) {
+    if (token.companyId !== user.companyId || token.shopId !== shopId
+      || (token.environment ?? "sandbox") !== environment || !token.accessToken || !token.refreshToken) {
       return Response.json({ error: "shop_not_connected" }, { status: 404 });
     }
 

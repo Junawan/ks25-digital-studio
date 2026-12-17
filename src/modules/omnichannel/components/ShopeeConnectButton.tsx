@@ -5,8 +5,9 @@ import { LoaderCircle, Store } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
+import type { ShopeeEnvironment } from "../shopee/config";
 
-export default function ShopeeConnectButton({ disabled = false }: { disabled?: boolean }) {
+export default function ShopeeConnectButton({ disabled = false, environment = "sandbox" }: { disabled?: boolean; environment?: ShopeeEnvironment }) {
   const { user, loading: authLoading } = useAuth();
   const [starting, setStarting] = useState(false);
 
@@ -14,10 +15,12 @@ export default function ShopeeConnectButton({ disabled = false }: { disabled?: b
     const params = new URLSearchParams(window.location.search);
     const status = params.get("shopee");
     if (!status) return;
-    if (status === "connected") toast.success("Toko uji Shopee berhasil dihubungkan.");
+    const connectedEnvironment = params.get("environment") === "live" ? "Live" : "Sandbox";
+    if (status === "connected") toast.success(`Toko Shopee ${connectedEnvironment} berhasil dihubungkan.`);
     else toast.error("Otorisasi Shopee belum berhasil. Coba lagi atau periksa konfigurasi callback.");
     params.delete("shopee");
     params.delete("reason");
+    params.delete("environment");
     const query = params.toString();
     window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
   }, []);
@@ -29,7 +32,8 @@ export default function ShopeeConnectButton({ disabled = false }: { disabled?: b
       const idToken = await user.getIdToken();
       const response = await fetch("/api/omnichannel/shopee/authorize", {
         method: "POST",
-        headers: { Authorization: `Bearer ${idToken}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ environment }),
       });
       const payload = await response.json().catch(() => null) as { url?: string; error?: string } | null;
       if (!response.ok || !payload?.url) {
@@ -50,7 +54,7 @@ export default function ShopeeConnectButton({ disabled = false }: { disabled?: b
   return (
     <Button type="button" onClick={() => void connect()} disabled={disabled || authLoading || !user || starting} className="bg-orange-600 text-white hover:bg-orange-700">
       {starting ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Store className="mr-2 h-4 w-4" />}
-      {starting ? "Membuka Shopee…" : "Hubungkan toko uji Shopee"}
+      {starting ? "Membuka Shopee…" : `Hubungkan toko ${environment === "live" ? "Live" : "Sandbox"}`}
     </Button>
   );
 }
