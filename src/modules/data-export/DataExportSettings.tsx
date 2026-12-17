@@ -58,7 +58,7 @@ export default function DataExportSettings({ companyId }: { companyId: string })
 
   return <section className="mt-5 rounded-xl border p-3">
     <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-semibold" onClick={() => { if (expanded) { setUnlocked(false); setPin(""); setMessage(""); } setExpanded(!expanded); }}>
-      <Download className="h-4 w-4" /> Unduh & kirim data otomatis
+      <Download className="h-4 w-4" /> Kirim data otomatis lewat email
     </button>
     <p className="mt-1 text-xs text-muted-foreground">Atur jadwal file Excel dan email penerima. Akses pengaturan memerlukan PIN admin.</p>
     {expanded && <div className="mt-4 space-y-4">
@@ -82,7 +82,7 @@ export default function DataExportSettings({ companyId }: { companyId: string })
         <div className="flex gap-2"><Button className="flex-1" onClick={() => void save()} disabled={busy}>{busy ? "Menyimpan…" : "Simpan jadwal"}</Button><Button variant="outline" onClick={() => { setUnlocked(false); setPin(""); setMessage(""); }} disabled={busy}>Kunci</Button></div>
       </>}
       {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
-      <p className="text-xs leading-5 text-muted-foreground">Email dikirim lewat Google Apps Script. Saat aplikasi mobile aktif, file Excel yang belum terunduh akan dicoba diunduh; jika jadwal terlewat, proses dilanjutkan saat aplikasi dibuka kembali.</p>
+      <p className="text-xs leading-5 text-muted-foreground">File Excel akan dikirim ke email sesuai jadwal mingguan atau bulanan yang dipilih.</p>
     </div>}
   </section>;
 }
