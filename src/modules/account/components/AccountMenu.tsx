@@ -87,7 +87,7 @@ export default function AccountMenu({
         <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => { openEmployeeManager(); onClose(); }}>{employee ? "Kelola / pilih pekerja" : "Pilih / tambah pekerja"}</Button>
       </div>
 
-      {mobile && <DataExportSettings companyId={company.id} />}
+      <DataExportSettings companyId={company.id} />
 
       <div className="mt-6 space-y-3">
 
