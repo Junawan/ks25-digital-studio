@@ -29,6 +29,20 @@ function dateText(value: unknown) {
   return value ?? "";
 }
 
+function dateMillis(value: unknown): number {
+  if (value && typeof value === "object" && "toDate" in value && typeof value.toDate === "function") return value.toDate().getTime();
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "string" || typeof value === "number") {
+    const parsed = new Date(value).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+function newestFirst(data: Record<string, unknown>[]) {
+  return [...data].sort((left, right) => dateMillis(right.date ?? right.createdAt ?? (Array.isArray(right.dates) ? right.dates[0] : undefined)) - dateMillis(left.date ?? left.createdAt ?? (Array.isArray(left.dates) ? left.dates[0] : undefined)));
+}
+
 function monthText(value: unknown) {
   let date: Date | null = null;
   if (value && typeof value === "object" && "toDate" in value && typeof value.toDate === "function") date = value.toDate();
@@ -43,18 +57,19 @@ function workbookBuffer(type: ExportType, data: Record<string, unknown>[]) {
   const workbook = XLSX.utils.book_new();
   const sheet = (name: string, sheetRows: Record<string, unknown>[]) => XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(sheetRows.length ? sheetRows : [{ Keterangan: "Tidak ada data" }]), name.slice(0, 31));
   if (type === "pemasukan") {
-    sheet("Pemasukan", data.map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0, Keterangan: row.description ?? "" })));
+    sheet("Pemasukan", newestFirst(data).map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0, Keterangan: row.description ?? "" })));
   } else if (type === "pengeluaran") {
-    sheet("Pengeluaran", data.map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0, Keterangan: row.description ?? "" })));
+    sheet("Pengeluaran", newestFirst(data).map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0, Keterangan: row.description ?? "" })));
   } else if (type === "absensi") {
-    const punches = data.filter((row) => row._type !== "leave").flatMap((row) => {
+    const sortedData = newestFirst(data);
+    const punches = sortedData.filter((row) => row._type !== "leave").flatMap((row) => {
       const stages = Array.isArray(row.punches) ? row.punches as Array<Record<string, unknown>> : [];
       const overtime = Array.isArray(row.overtime) ? row.overtime as Array<Record<string, unknown>> : [];
       const time = (stage: string) => stages.find((punch) => punch.stage === stage)?.time ?? "";
       return [{ Tanggal: row.date ?? "", NIK: row.employeeNik ?? "", Nama: row.employeeName ?? "", Masuk: time("checkIn"), "Istirahat mulai": time("breakOut"), "Istirahat selesai": time("breakIn"), Pulang: time("checkOut"), Lembur: overtime.map((session) => `${session.startTime ?? ""}-${session.endTime ?? ""}`).join(", ") }];
     });
     sheet("Absensi", punches);
-    sheet("Cuti dan izin", data.filter((row) => row._type === "leave").map((row) => ({ Tanggal: Array.isArray(row.dates) ? row.dates.join(", ") : "", NIK: row.employeeNik ?? "", Nama: row.employeeName ?? "", Jenis: row.requestType ?? "", Durasi: row.duration ?? "", Alasan: row.reason ?? "", Status: row.status ?? "", "Catatan admin": row.adminNote ?? "" })));
+    sheet("Cuti dan izin", sortedData.filter((row) => row._type === "leave").map((row) => ({ Tanggal: Array.isArray(row.dates) ? row.dates.join(", ") : "", NIK: row.employeeNik ?? "", Nama: row.employeeName ?? "", Jenis: row.requestType ?? "", Durasi: row.duration ?? "", Alasan: row.reason ?? "", Status: row.status ?? "", "Catatan admin": row.adminNote ?? "" })));
   } else {
     const monthPrefix = localNow().monthKey;
     const transactions = data.filter((row) => row._type === "transaction");
@@ -73,10 +88,10 @@ function workbookBuffer(type: ExportType, data: Record<string, unknown>[]) {
       { Metrik: `Pemasukan bulan ${monthPrefix}`, Nilai: monthTotal(incomes, "_monthDate", "amount") },
       { Metrik: `Pengeluaran bulan ${monthPrefix}`, Nilai: monthTotal(expenses, "_monthDate", "amount") },
     ]);
-    sheet("Transaksi", transactions.map((row) => ({ Tanggal: dateText(row.createdAt), Invoice: row.invoiceNumber ?? "", Kasir: row.cashierName ?? "", Status: row.status ?? "", Total: row.total ?? 0 })));
-    sheet("Pemasukan", incomes.map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0 })));
-    sheet("Pengeluaran", expenses.map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0 })));
-    sheet("Piutang", debts.map((row) => ({ Nama: row.name ?? "", Total: row.amount ?? 0, Terbayar: row.totalPaid ?? 0, Sisa: row.remainingAmount ?? 0, Status: row.status ?? "" })));
+    sheet("Transaksi", newestFirst(transactions).map((row) => ({ Tanggal: dateText(row.createdAt), Invoice: row.invoiceNumber ?? "", Kasir: row.cashierName ?? "", Status: row.status ?? "", Total: row.total ?? 0 })));
+    sheet("Pemasukan", newestFirst(incomes).map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0 })));
+    sheet("Pengeluaran", newestFirst(expenses).map((row) => ({ Tanggal: dateText(row.date ?? row.createdAt), Sumber: row.source ?? "", Jumlah: row.amount ?? 0 })));
+    sheet("Piutang", newestFirst(debts).map((row) => ({ Nama: row.name ?? "", Tanggal: dateText(row.date ?? row.createdAt), Total: row.amount ?? 0, Terbayar: row.totalPaid ?? 0, Sisa: row.remainingAmount ?? 0, Status: row.status ?? "" })));
   }
   return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
