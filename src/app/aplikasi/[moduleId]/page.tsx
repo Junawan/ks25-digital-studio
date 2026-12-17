@@ -8,13 +8,14 @@ import { dashboardProducts } from "@/modules/dashboard/dashboard.data";
 const playStoreUrl =
   "https://play.google.com/store/apps/details?id=com.ks25.mitraumkm&pcampaignid=web_share";
 const indexableProducts = dashboardProducts.filter((product) =>
-  ["pos", "attendance", "packflow", "live-assistant"].includes(product.moduleId),
+  ["pos", "attendance", "packflow", "live-assistant", "omnichannel"].includes(product.moduleId),
 );
 const screenshotLabels: Record<string, string[]> = {
   pos: ["Ringkasan POS", "Transaksi kasir", "Pemesanan QR", "Laporan penjualan bulanan"],
   attendance: ["Ringkasan absensi", "Pencatatan selfie", "Pengajuan cuti"],
   packflow: ["Ringkasan PackFlow", "Daftar resi dan paket aktif"],
   "live-assistant": ["Sampul Live Assistant", "Playlist", "Katalog produk", "Teleprompter", "Generator skrip AI", "Riwayat sesi"],
+  omnichannel: ["Ruang kerja Omnichannel", "Koneksi toko", "Katalog marketplace"],
 };
 
 function findProduct(moduleId: string) {
@@ -39,6 +40,7 @@ export async function generateMetadata({
     attendance: "Aplikasi Absensi Karyawan Online",
     packflow: "Aplikasi Pengelolaan Resi dan Packing",
     "live-assistant": "Aplikasi Teleprompter Live Shopping",
+    omnichannel: "KS25 Omnichannel untuk Pengelolaan Toko Marketplace",
   };
   return {
     title: titleByModule[moduleId],

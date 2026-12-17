@@ -40,7 +40,9 @@ export function useModules() {
       window.location.assign(`/register?next=${encodeURIComponent(`/dashboard/apps/${moduleId}`)}`);
       return;
     }
-    if (!workspace) return;
+    if (!workspace) {
+      throw new Error("Akun ini belum memiliki ruang kerja aktif. Lengkapi profil usaha atau hubungi admin akun.");
+    }
 
     await companyModuleService.install(
       workspace.company.id,

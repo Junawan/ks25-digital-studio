@@ -7,9 +7,12 @@ import {
   ArrowLeft,
   CheckCircle2,
   Download,
+  LoaderCircle,
   Play,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
@@ -35,10 +38,24 @@ export default function ProductHero({
 
   const router =
     useRouter();
-  const { hasModule } = useWorkspace();
-  const { user } = useAuth();
+  const { hasModule, loading: workspaceLoading, workspace } = useWorkspace();
+  const { user, loading: authLoading } = useAuth();
   const { install } = useModules();
+  const [installing, setInstalling] = useState(false);
   const installed = hasModule(product.moduleId);
+
+  async function handleInstall() {
+    if (installing) return;
+    setInstalling(true);
+    try {
+      await install(product.moduleId);
+      toast.success(`${product.name} berhasil dipasang.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Gagal memasang ${product.name}.`);
+    } finally {
+      setInstalling(false);
+    }
+  }
 
   return (
 
@@ -245,18 +262,20 @@ text-violet-700
 hover:bg-white/90
 "
 
-onClick={() => installed ? router.push(product.route) : void install(product.moduleId)}
+onClick={() => installed ? router.push(product.route) : void handleInstall()}
+disabled={authLoading || installing || (!!user && (workspaceLoading || !workspace))}
 
 >
 
-{installed ? <Play className="mr-2 h-5 w-5" /> : <Download className="mr-2 h-5 w-5" />}
+{installing ? <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> : installed ? <Play className="mr-2 h-5 w-5" /> : <Download className="mr-2 h-5 w-5" />}
 
-{installed ? "Buka Aplikasi" : "Install Modul"}
+{installing ? "Memasang Modul..." : installed ? "Buka Aplikasi" : user && workspaceLoading ? "Menyiapkan Akun..." : "Install Modul"}
 
 </Button> : <div className="mt-8 flex flex-wrap items-center gap-3">
   <Button asChild size="lg" className="h-12 rounded-xl bg-white px-8 text-violet-700 hover:bg-white/90"><Link href={`/register?next=${encodeURIComponent(`/dashboard/apps/${product.moduleId}`)}`}>Ayo Mulai</Link></Button>
   <Link className="text-sm font-semibold text-white underline underline-offset-4" href={`/login?next=${encodeURIComponent(`/dashboard/apps/${product.moduleId}`)}`}>Sudah punya akun? Masuk</Link>
 </div>}
+{user && !workspaceLoading && !workspace && <p role="status" className="mt-3 max-w-md text-sm text-white/90">Akun ini belum memiliki ruang kerja aktif. Lengkapi profil usaha atau minta admin akun menyiapkannya sebelum memasang modul.</p>}
 
 <Link href={`/aplikasi/${product.moduleId}`} className="mt-4 inline-flex text-sm font-semibold text-white underline underline-offset-4">
   Baca informasi lengkap {product.name}
