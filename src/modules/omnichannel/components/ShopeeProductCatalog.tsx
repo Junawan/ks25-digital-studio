@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, PackageSearch, RefreshCw } from "lucide-react";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -40,13 +40,13 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
   const [hasNextPage, setHasNextPage] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);
   const [status, setStatus] = useState<CatalogResponse["status"]>("ALL");
-  const [manualItemId, setManualItemId] = useState("");
   const [listedCount, setListedCount] = useState(0);
   const [detailCount, setDetailCount] = useState(0);
   const [diagnostics, setDiagnostics] = useState<CatalogResponse["diagnostics"]>({ itemArrayKey: "none", responseTotalCount: null });
   const visibleProducts = products.filter((product) => status === "ALL" || product.status === status);
+  const autoLoadStarted = useRef(false);
 
-  async function loadPage(offset: number, append: boolean) {
+  const loadPage = useCallback(async (offset: number, append: boolean) => {
     if (!user || loading) return;
     setLoading(true);
     setError("");
@@ -80,51 +80,13 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
     } finally {
       setLoading(false);
     }
-  }
+  }, [environment, loading, shopId, status, user]);
 
-  async function loadProductById() {
-    if (!user || loading) return;
-    const itemId = manualItemId.trim();
-    if (!/^\d+$/.test(itemId)) {
-      setError("Masukkan ID produk Shopee berupa angka.");
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("/api/omnichannel/shopee/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ shopId, itemId, environment }),
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => null) as (CatalogResponse & { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string }) | null;
-      if (!response.ok || !payload || !Array.isArray(payload.products)) {
-        const reason = payload?.error === "shopee_api_error"
-          ? `Shopee menolak pembacaan produk${payload.shopeeError ? `: ${payload.shopeeError}` : ""}${payload.shopeeMessage ? ` — ${payload.shopeeMessage}` : ""}${payload.requestId ? ` (ID ${payload.requestId})` : ""}.`
-          : "Produk gagal dibaca dari Shopee.";
-        throw new Error(reason);
-      }
-      if (!payload.products.length) throw new Error("ID produk tidak ditemukan pada toko Shopee ini.");
-      const byId = new Map(products.map((product) => [product.itemId, product]));
-      payload.products.forEach((product) => byId.set(product.itemId, product));
-      const mergedProducts = [...byId.values()];
-      setProducts(mergedProducts);
-      setTotalCount(mergedProducts.length);
-      setListedCount(mergedProducts.length);
-      setDetailCount(mergedProducts.length);
-      setDiagnostics(payload.diagnostics);
-      setStatus("ALL");
-      setHasNextPage(false);
-      setLoaded(true);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Produk gagal dibaca dari Shopee.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    if (!user || loaded || autoLoadStarted.current) return;
+    autoLoadStarted.current = true;
+    void loadPage(0, false);
+  }, [loadPage, loaded, user]);
 
   return (
     <div className="mt-3 border-t border-emerald-100 pt-3">
@@ -148,16 +110,6 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
           </Button>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg bg-muted/30 p-3">
-        <label className="min-w-56 flex-1 text-xs text-muted-foreground">Baca produk langsung dari ID Shopee
-          <input className="mt-1 h-9 w-full rounded-lg border bg-background px-3 text-sm text-foreground" inputMode="numeric" pattern="[0-9]*" value={manualItemId} onChange={(event) => setManualItemId(event.target.value)} placeholder="Contoh: 846083616" />
-        </label>
-        <Button type="button" variant="outline" size="sm" onClick={() => void loadProductById()} disabled={loading || !user}>
-          {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <PackageSearch className="mr-2 h-4 w-4" />}
-          Baca produk
-        </Button>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">Jalur ini hanya membaca satu listing berdasarkan ID dan tidak mengubah toko.</p>
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loaded && <>
         <p className="mt-3 text-sm font-medium">{totalCount} produk ditemukan di toko</p>
