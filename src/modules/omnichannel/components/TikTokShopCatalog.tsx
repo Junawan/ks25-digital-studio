@@ -111,7 +111,7 @@ export default function TikTokShopCatalog({ configured }: { configured: boolean 
       </div>
     </div>
 
-    {!configured && <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-950">Kredensial TikTok belum dipasang di server. Setelah menambah kredensial aplikasi dan URL otorisasi di Vercel, redeploy lalu hubungkan toko uji dari tab Kanal.</div>}
+    {!configured && <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-950">Pengujian dapat memakai akun uji Development Shop meskipun aplikasi belum terbit. Konfigurasi koneksi belum terbaca pada deployment ini; tambahkan empat variabel TikTok di Vercel lalu redeploy. Tombol koneksi tersedia di tab Kanal.</div>}
     {configured && loadingShops && <p className="text-sm text-muted-foreground">Memeriksa toko TikTok yang sudah diotorisasi…</p>}
     {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
     {warning && !error && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">Sebagian koneksi TikTok perlu diperiksa: {warning}</p>}
