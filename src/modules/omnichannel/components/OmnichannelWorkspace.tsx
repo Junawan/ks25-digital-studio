@@ -10,6 +10,7 @@ import ShopeeConnectButton from "./ShopeeConnectButton";
 import ShopeeOrderManager from "./ShopeeOrderManager";
 import ShopeeProductCatalog from "./ShopeeProductCatalog";
 import TikTokConnectButton from "./TikTokConnectButton";
+import TikTokShopCatalog from "./TikTokShopCatalog";
 
 type OmnichannelTab = "overview" | "products" | "orders" | "channels";
 
@@ -24,6 +25,7 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
   const [activeTab, setActiveTab] = useState<OmnichannelTab>("overview");
   const [selectedEnvironment, setSelectedEnvironment] = useState<ShopeeEnvironment>(environmentAvailable.live ? "live" : "sandbox");
   const [selectedShopId, setSelectedShopId] = useState("");
+  const [productChannel, setProductChannel] = useState<"shopee" | "tiktok">("shopee");
   const { shops, loading, error, reload } = useShopeeConnectedShops();
   const environmentShops = shops.filter((shop) => shop.environment === selectedEnvironment);
   const selectedShop = environmentShops.find((shop) => shop.shopId === selectedShopId) ?? environmentShops[0];
@@ -83,9 +85,15 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
       {activeTab === "products" && <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div><h2 className="text-lg font-semibold">Produk marketplace</h2><p className="mt-1 text-sm text-muted-foreground">Katalog tampil di modul ini; tidak ada halaman detail produk terpisah.</p></div>
-          {environmentShops.length > 1 && <label className="text-sm"><span className="sr-only">Pilih toko</span><select className="h-10 rounded-lg border bg-background px-3" value={selectedShop?.shopId ?? ""} onChange={(event) => setSelectedShopId(event.target.value)}>{environmentShops.map((shop) => <option key={`${shop.environment}-${shop.shopId}`} value={shop.shopId}>Shop {shop.shopId}</option>)}</select></label>}
         </div>
-        {loading ? <p className="mt-5 text-sm text-muted-foreground">Memuat koneksi toko…</p> : selectedShop ? <div className="mt-5"><div className="mb-3 flex items-center gap-2 text-sm"><Store className="h-4 w-4 text-emerald-700" /><span className="font-medium">Shop ID {selectedShop.shopId}</span><span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{environmentLabel}</span></div><ShopeeProductCatalog key={`${selectedShop.environment}-${selectedShop.shopId}`} shopId={selectedShop.shopId} environment={selectedEnvironment} /></div> : <div className="mt-5 rounded-xl border border-dashed p-6 text-center"><p className="text-sm text-muted-foreground">Hubungkan toko Shopee {environmentLabel} terlebih dahulu untuk melihat katalog.</p>{environmentAvailable[selectedEnvironment] ? <ShopeeConnectButton environment={selectedEnvironment} /> : <p className="mt-2 text-xs text-muted-foreground">Mode Live akan muncul setelah kredensial produksi tersedia.</p>}</div>}
+        <div role="tablist" aria-label="Pilih kanal katalog" className="mt-4 inline-flex rounded-xl border bg-muted/40 p-1">
+          <button type="button" role="tab" aria-selected={productChannel === "shopee"} onClick={() => setProductChannel("shopee")} className={`rounded-lg px-4 py-2 text-sm font-medium ${productChannel === "shopee" ? "bg-background shadow-sm" : "text-muted-foreground"}`}>Shopee</button>
+          <button type="button" role="tab" aria-selected={productChannel === "tiktok"} onClick={() => setProductChannel("tiktok")} className={`rounded-lg px-4 py-2 text-sm font-medium ${productChannel === "tiktok" ? "bg-background shadow-sm" : "text-muted-foreground"}`}>TikTok Shop</button>
+        </div>
+        {productChannel === "tiktok" ? <div className="mt-5"><TikTokShopCatalog configured={tiktokConfigured} /></div> : <div className="mt-5">
+          {environmentShops.length > 1 && <label className="mb-3 block text-sm"><span className="sr-only">Pilih toko</span><select className="h-10 rounded-lg border bg-background px-3" value={selectedShop?.shopId ?? ""} onChange={(event) => setSelectedShopId(event.target.value)}>{environmentShops.map((shop) => <option key={`${shop.environment}-${shop.shopId}`} value={shop.shopId}>Shop {shop.shopId}</option>)}</select></label>}
+          {loading ? <p className="text-sm text-muted-foreground">Memuat koneksi toko…</p> : selectedShop ? <><div className="mb-3 flex items-center gap-2 text-sm"><Store className="h-4 w-4 text-emerald-700" /><span className="font-medium">Shop ID {selectedShop.shopId}</span><span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{environmentLabel}</span></div><ShopeeProductCatalog key={`${selectedShop.environment}-${selectedShop.shopId}`} shopId={selectedShop.shopId} environment={selectedEnvironment} /></> : <div className="rounded-xl border border-dashed p-6 text-center"><p className="text-sm text-muted-foreground">Hubungkan toko Shopee {environmentLabel} terlebih dahulu untuk melihat katalog.</p>{environmentAvailable[selectedEnvironment] ? <ShopeeConnectButton environment={selectedEnvironment} /> : <p className="mt-2 text-xs text-muted-foreground">Mode Live akan muncul setelah kredensial produksi tersedia.</p>}</div>}
+        </div>}
       </section>}
 
       {activeTab === "orders" && <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">{selectedShop ? <ShopeeOrderManager key={`${selectedShop.environment}-${selectedShop.shopId}`} shopId={selectedShop.shopId} environment={selectedShop.environment} /> : <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-6"><div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><ShoppingBag className="h-5 w-5" /></span><div><h2 className="font-semibold">Pesanan marketplace</h2><p className="mt-1 text-sm text-muted-foreground">Hubungkan toko Shopee {environmentLabel} untuk memuat daftar pesanan.</p></div></div>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>}</section>}
