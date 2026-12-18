@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import type { ShopeeEnvironment } from "../shopee/config";
 import { useShopeeConnectedShops } from "../hooks/useShopeeConnectedShops";
 import ShopeeConnectButton from "./ShopeeConnectButton";
+import ShopeeOrderManager from "./ShopeeOrderManager";
 import ShopeeProductCatalog from "./ShopeeProductCatalog";
+import TikTokConnectButton from "./TikTokConnectButton";
 
 type OmnichannelTab = "overview" | "products" | "orders" | "channels";
 
@@ -18,7 +20,7 @@ const tabs: Array<{ id: OmnichannelTab; label: string; icon: typeof LayoutDashbo
   { id: "channels", label: "Kanal", icon: Store },
 ];
 
-export default function OmnichannelWorkspace({ environmentAvailable }: { environmentAvailable: Record<ShopeeEnvironment, boolean> }) {
+export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfigured }: { environmentAvailable: Record<ShopeeEnvironment, boolean>; tiktokConfigured: boolean }) {
   const [activeTab, setActiveTab] = useState<OmnichannelTab>("overview");
   const [selectedEnvironment, setSelectedEnvironment] = useState<ShopeeEnvironment>(environmentAvailable.live ? "live" : "sandbox");
   const [selectedShopId, setSelectedShopId] = useState("");
@@ -63,7 +65,7 @@ export default function OmnichannelWorkspace({ environmentAvailable }: { environ
         <div className="grid gap-4 sm:grid-cols-3">
           <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Toko terhubung</p><p className="mt-2 text-3xl font-bold">{loading ? "—" : environmentShops.length}</p><p className="mt-1 text-xs text-muted-foreground">Akses Shopee {environmentLabel}</p></article>
           <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Katalog</p><p className="mt-2 text-lg font-semibold">Baca dari marketplace</p><p className="mt-1 text-xs text-muted-foreground">Pembaruan ke Shopee belum diaktifkan</p></article>
-          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Kanal berikutnya</p><p className="mt-2 text-lg font-semibold">Tokopedia · TikTok Shop</p><p className="mt-1 text-xs text-muted-foreground">Disiapkan setelah alur Shopee tervalidasi</p></article>
+          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Kanal berikutnya</p><p className="mt-2 text-lg font-semibold">TikTok Shop</p><p className="mt-1 text-xs text-muted-foreground">{tiktokConfigured ? "Konfigurasi tersedia; siap memulai otorisasi seller." : "ISV disetujui; menunggu aplikasi dipublikasikan dan kredensial server dikonfigurasi."}</p></article>
         </div>
         <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,11 +88,12 @@ export default function OmnichannelWorkspace({ environmentAvailable }: { environ
         {loading ? <p className="mt-5 text-sm text-muted-foreground">Memuat koneksi toko…</p> : selectedShop ? <div className="mt-5"><div className="mb-3 flex items-center gap-2 text-sm"><Store className="h-4 w-4 text-emerald-700" /><span className="font-medium">Shop ID {selectedShop.shopId}</span><span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{environmentLabel}</span></div><ShopeeProductCatalog key={`${selectedShop.environment}-${selectedShop.shopId}`} shopId={selectedShop.shopId} environment={selectedEnvironment} /></div> : <div className="mt-5 rounded-xl border border-dashed p-6 text-center"><p className="text-sm text-muted-foreground">Hubungkan toko Shopee {environmentLabel} terlebih dahulu untuk melihat katalog.</p>{environmentAvailable[selectedEnvironment] ? <ShopeeConnectButton environment={selectedEnvironment} /> : <p className="mt-2 text-xs text-muted-foreground">Mode Live akan muncul setelah kredensial produksi tersedia.</p>}</div>}
       </section>}
 
-      {activeTab === "orders" && <section className="rounded-2xl border bg-card p-6 shadow-sm"><div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><ShoppingBag className="h-5 w-5" /></span><div><h2 className="font-semibold">Pesanan marketplace</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">Tampilan pesanan menjadi tahap berikutnya setelah pembacaan katalog Shopee terverifikasi. Saat ini belum ada data pesanan yang ditarik atau diubah.</p></div></div></section>}
+      {activeTab === "orders" && <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">{selectedShop ? <ShopeeOrderManager key={`${selectedShop.environment}-${selectedShop.shopId}`} shopId={selectedShop.shopId} environment={selectedShop.environment} /> : <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-6"><div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><ShoppingBag className="h-5 w-5" /></span><div><h2 className="font-semibold">Pesanan marketplace</h2><p className="mt-1 text-sm text-muted-foreground">Hubungkan toko Shopee {environmentLabel} untuk memuat daftar pesanan.</p></div></div>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>}</section>}
 
       {activeTab === "channels" && <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"><div><h2 className="text-lg font-semibold">Kanal penjualan</h2><p className="mt-1 text-sm text-muted-foreground">Hubungkan marketplace dan kelola status koneksinya di sini.</p></div>
         <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">Shopee {environmentLabel}</h3><p className="text-xs text-muted-foreground">{environmentShops.length ? `${environmentShops.length} toko ${environmentLabel} terhubung` : "Belum ada toko terhubung"}</p></div></div>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>
-        <div className="flex items-center gap-3 rounded-xl border border-dashed p-4 opacity-70"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">Tokopedia · TikTok Shop</h3><p className="text-xs text-muted-foreground">Kanal tambahan menyusul setelah validasi Shopee.</p></div></div>
+        <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-800"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">TikTok Shop</h3><p className="text-xs text-muted-foreground">{tiktokConfigured ? "Kredensial dan tautan otorisasi tersedia di server." : "ISV telah disetujui. Aplikasi perlu dipublikasikan dengan cakupan seller, lalu atur kredensial server."}</p></div></div>{tiktokConfigured && <TikTokConnectButton />}</div>
+        {!tiktokConfigured && <div className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">Setelah aplikasi TikTok Shop berstatus terbit, simpan <code>TIKTOK_APP_KEY</code>, <code>TIKTOK_APP_SECRET</code>, <code>TIKTOK_AUTHORIZATION_URL</code> (tautan seller dari Partner Center), dan <code>TIKTOK_REDIRECT_URI</code> di Vercel, lalu redeploy. Jangan kirim rahasia aplikasi melalui chat.</div>}
       </section>}
     </main>
   );

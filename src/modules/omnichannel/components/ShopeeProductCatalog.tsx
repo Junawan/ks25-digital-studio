@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoaderCircle, PackageSearch, RefreshCw } from "lucide-react";
+import { LoaderCircle, PackageSearch, RefreshCw, Search } from "lucide-react";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
 import type { ShopeeEnvironment } from "../shopee/config";
@@ -40,10 +40,17 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
   const [hasNextPage, setHasNextPage] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);
   const [status, setStatus] = useState<CatalogResponse["status"]>("ALL");
+  const [search, setSearch] = useState("");
   const [listedCount, setListedCount] = useState(0);
   const [detailCount, setDetailCount] = useState(0);
   const [diagnostics, setDiagnostics] = useState<CatalogResponse["diagnostics"]>({ itemArrayKey: "none", responseTotalCount: null });
   const visibleProducts = products.filter((product) => status === "ALL" || product.status === status);
+  const filteredProducts = visibleProducts.filter((product) => {
+    const query = search.trim().toLowerCase();
+    return !query || product.name.toLowerCase().includes(query)
+      || product.sku.toLowerCase().includes(query)
+      || product.itemId.includes(query);
+  });
   const autoLoadStarted = useRef(false);
 
   const loadPage = useCallback(async (offset: number, append: boolean) => {
@@ -110,14 +117,19 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
           </Button>
         </div>
       </div>
+      <label className="relative mt-3 block max-w-lg text-xs text-muted-foreground">Cari produk yang sudah dimuat
+        <Search className="absolute left-3 top-8 h-4 w-4" />
+        <input className="mt-1 h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm text-foreground" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nama produk, SKU, atau ID" />
+      </label>
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loaded && <>
         <p className="mt-3 text-sm font-medium">{totalCount} produk ditemukan di toko</p>
         {!products.length && listedCount > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Shopee mengembalikan {listedCount} ID produk, tetapi detail hanya tersedia untuk {detailCount}. Muat ulang katalog atau periksa koneksi {environment === "live" ? "Live" : "sandbox"}.</p>}
         {!products.length && listedCount === 0 && <div className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground"><p>API Shopee tidak mengembalikan produk untuk pilihan ini. Pastikan toko ini adalah toko yang diotorisasi pada lingkungan {environment === "live" ? "Live" : "sandbox"}.</p><p className="mt-2 text-xs">Diagnostik respons: daftar {diagnostics.itemArrayKey}; total dari API {diagnostics.responseTotalCount ?? "tidak dikirim"}; status diminta {status}; Shop ID {shopId}.</p></div>}
         {products.length > 0 && !visibleProducts.length && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Tidak ada produk dengan status ini pada hasil katalog.</p>}
-        {visibleProducts.length > 0 && <ul className="mt-2 divide-y rounded-xl border bg-white">
-          {visibleProducts.map((product) => (
+        {visibleProducts.length > 0 && !filteredProducts.length && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Tidak ada produk yang cocok dengan pencarian.</p>}
+        {filteredProducts.length > 0 && <ul className="mt-2 divide-y rounded-xl border bg-white">
+          {filteredProducts.map((product) => (
             <li key={product.itemId} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{product.name}</p>

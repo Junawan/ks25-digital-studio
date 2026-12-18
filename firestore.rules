@@ -32,7 +32,9 @@ service cloud.firestore {
     match /{collectionId}/{document=**} {
       allow read, write: if request.auth != null
         && collectionId != 'invitations'
-        && collectionId != 'omnichannel_shopee_tokens';
+        && collectionId != 'omnichannel_shopee_tokens'
+        && collectionId != 'omnichannel_tiktok_tokens'
+        && collectionId != 'omnichannel_tiktok_oauth_states';
     }
 
   }

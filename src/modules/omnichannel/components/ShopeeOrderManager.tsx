@@ -1,0 +1,179 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LoaderCircle, RefreshCw, Search, ShoppingBag } from "lucide-react";
+import { useAuth } from "@/core/providers/AuthProvider";
+import { Button } from "@/components/ui/button";
+import type { ShopeeEnvironment } from "../shopee/config";
+
+type OrderStatus = "ALL" | "UNPAID" | "READY_TO_SHIP" | "PROCESSED" | "SHIPPED" | "COMPLETED" | "IN_CANCEL" | "CANCELLED" | "INVOICE_PENDING";
+interface ShopeeOrder {
+  orderSn: string;
+  status: string;
+  createTime: number | null;
+  totalAmount: number | null;
+  currency: string;
+  items: Array<{ name: string; variant: string; quantity: number; price: number | null; sku: string }>;
+}
+interface OrdersResponse {
+  orders: ShopeeOrder[];
+  more: boolean;
+  nextCursor: string;
+}
+
+const statusOptions: Array<{ value: OrderStatus; label: string }> = [
+  { value: "ALL", label: "Semua status" },
+  { value: "UNPAID", label: "Belum dibayar" },
+  { value: "READY_TO_SHIP", label: "Perlu dikirim" },
+  { value: "PROCESSED", label: "Diproses" },
+  { value: "SHIPPED", label: "Dikirim" },
+  { value: "COMPLETED", label: "Selesai" },
+  { value: "IN_CANCEL", label: "Pengajuan pembatalan" },
+  { value: "CANCELLED", label: "Dibatalkan" },
+  { value: "INVOICE_PENDING", label: "Menunggu invoice" },
+];
+
+const orderStatusLabels: Record<string, string> = Object.fromEntries(statusOptions.map(({ value, label }) => [value, label]));
+const numberFormat = new Intl.NumberFormat("id-ID");
+
+function dateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function toUnixStart(date: string) {
+  return Math.floor(new Date(`${date}T00:00:00`).getTime() / 1000);
+}
+
+function toUnixEnd(date: string) {
+  return Math.floor(new Date(`${date}T23:59:59`).getTime() / 1000);
+}
+
+function money(value: number | null, currency: string) {
+  if (value === null) return "Total belum tersedia";
+  try {
+    return new Intl.NumberFormat("id-ID", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
+  } catch {
+    return `${currency} ${numberFormat.format(value)}`;
+  }
+}
+
+export default function ShopeeOrderManager({ shopId, environment }: { shopId: string; environment: ShopeeEnvironment }) {
+  const { user } = useAuth();
+  const [orders, setOrders] = useState<ShopeeOrder[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState<OrderStatus>("ALL");
+  const [search, setSearch] = useState("");
+  const [cursor, setCursor] = useState("");
+  const [more, setMore] = useState(false);
+  const [dateTo, setDateTo] = useState(() => dateInputValue(new Date()));
+  const [dateFrom, setDateFrom] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 6);
+    return dateInputValue(date);
+  });
+  const lastRequestedStatus = useRef<OrderStatus | null>(null);
+
+  const load = useCallback(async (nextCursor = "", append = false) => {
+    if (!user || loading) return;
+    const timeFrom = toUnixStart(dateFrom);
+    const timeTo = toUnixEnd(dateTo);
+    if (!Number.isFinite(timeFrom) || !Number.isFinite(timeTo) || timeTo <= timeFrom) {
+      setError("Rentang tanggal tidak valid.");
+      return;
+    }
+    if (timeTo - timeFrom > 15 * 24 * 60 * 60) {
+      setError("Rentang tanggal maksimal 15 hari untuk setiap pencarian Shopee.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    if (!append) {
+      setOrders([]);
+      setCursor("");
+      setMore(false);
+      setLoaded(false);
+    }
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("/api/omnichannel/shopee/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ shopId, environment, status, cursor: nextCursor, timeFrom, timeTo }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => null) as (OrdersResponse & {
+        error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string;
+      }) | null;
+      if (!response.ok || !payload || !Array.isArray(payload.orders)) {
+        const message = payload?.error === "shopee_api_error"
+          ? `Shopee menolak permintaan pesanan${payload.shopeeError ? `: ${payload.shopeeError}` : ""}${payload.shopeeMessage ? ` — ${payload.shopeeMessage}` : ""}${payload.requestId ? ` (ID ${payload.requestId})` : ""}.`
+          : payload?.error === "shopee_refresh_failed"
+            ? "Otorisasi Shopee perlu diperbarui. Hubungkan ulang toko Live."
+            : payload?.error === "invalid_time_range"
+              ? "Rentang pencarian harus maksimal 15 hari."
+              : "Pesanan Shopee gagal dimuat.";
+        throw new Error(message);
+      }
+      setOrders((current) => append ? [...current, ...payload.orders] : payload.orders);
+      setCursor(payload.nextCursor);
+      setMore(payload.more);
+      setLoaded(true);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Pesanan Shopee gagal dimuat.");
+    } finally {
+      setLoading(false);
+    }
+  }, [dateFrom, dateTo, environment, loading, shopId, status, user]);
+
+  useEffect(() => {
+    if (!user || lastRequestedStatus.current === status) return;
+    lastRequestedStatus.current = status;
+    void load();
+  }, [load, status, user]);
+
+  const visibleOrders = orders.filter((order) => {
+    const query = search.trim().toLowerCase();
+    return !query || order.orderSn.toLowerCase().includes(query)
+      || order.items.some((item) => item.name.toLowerCase().includes(query) || item.sku.toLowerCase().includes(query));
+  });
+
+  return <section className="space-y-4">
+    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+      <div>
+        <p className="inline-flex items-center gap-2 text-sm font-semibold"><ShoppingBag className="h-4 w-4 text-violet-700" />Pesanan Shopee {environment === "live" ? "Live" : "Sandbox"} · Toko {shopId}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Data pesanan dibaca dari Shopee. Modul ini belum menjalankan tindakan pada pesanan.</p>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading || !user}>
+        {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+        {loaded ? "Terapkan filter & muat ulang" : "Muat ulang pesanan"}
+      </Button>
+    </div>
+
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <label className="space-y-1 text-xs text-muted-foreground">Dari tanggal<input type="date" className="h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground" value={dateFrom} max={dateTo} onChange={(event) => setDateFrom(event.target.value)} /></label>
+      <label className="space-y-1 text-xs text-muted-foreground">Sampai tanggal<input type="date" className="h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground" value={dateTo} min={dateFrom} max={dateInputValue(new Date())} onChange={(event) => setDateTo(event.target.value)} /></label>
+      <label className="space-y-1 text-xs text-muted-foreground">Status pesanan<select disabled={loading} className="h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground disabled:opacity-60" value={status} onChange={(event) => setStatus(event.target.value as OrderStatus)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      <label className="space-y-1 text-xs text-muted-foreground">Cari pada hasil yang dimuat<span className="relative block"><Search className="absolute left-3 top-3 h-4 w-4" /><input className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm text-foreground" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nomor pesanan, nama, SKU" /></span></label>
+    </div>
+    <p className="text-xs text-muted-foreground">Rentang pencarian maksimal 15 hari. Daftar awal menampilkan 7 hari terakhir.</p>
+
+    {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>}
+    {loading && <div className="flex items-center gap-2 rounded-xl border border-dashed p-5 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Memuat pesanan dari Shopee…</div>}
+    {loaded && !loading && <p className="text-sm font-medium">{visibleOrders.length} pesanan ditampilkan dari {orders.length} hasil</p>}
+    {loaded && !loading && orders.length === 0 && <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Tidak ada pesanan untuk rentang tanggal dan status ini.</div>}
+    {visibleOrders.length > 0 && <div className="space-y-3">{visibleOrders.map((order) => <article key={order.orderSn} className="rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><p className="font-semibold">{order.orderSn}</p><p className="mt-1 text-xs text-muted-foreground">{order.createTime ? new Date(order.createTime * 1000).toLocaleString("id-ID") : "Tanggal tidak tersedia"}</p></div>
+        <div className="text-right"><span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-900">{orderStatusLabels[order.status] ?? order.status}</span><p className="mt-2 text-sm font-semibold">{money(order.totalAmount, order.currency)}</p></div>
+      </div>
+      {order.items.length > 0 ? <ul className="mt-3 divide-y rounded-lg bg-muted/30 px-3">{order.items.map((item, index) => <li key={`${order.orderSn}-${item.sku}-${index}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><div><p className="font-medium">{item.name}{item.variant ? ` · ${item.variant}` : ""}</p><p className="text-xs text-muted-foreground">{item.sku ? `SKU ${item.sku} · ` : ""}Qty {numberFormat.format(item.quantity)}</p></div>{item.price !== null && <span className="text-muted-foreground">{money(item.price, order.currency)} / unit</span>}</li>)}</ul> : <p className="mt-3 rounded-lg bg-muted/30 p-3 text-xs text-muted-foreground">Rincian item tidak dikirim oleh API untuk pesanan ini.</p>}
+    </article>)}</div>}
+    {loaded && more && <Button type="button" variant="outline" onClick={() => void load(cursor, true)} disabled={loading || !cursor}>{loading ? "Memuat…" : "Muat pesanan berikutnya"}</Button>}
+  </section>;
+}
