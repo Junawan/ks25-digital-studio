@@ -11,6 +11,7 @@ import ShopeeOrderManager from "./ShopeeOrderManager";
 import ShopeeProductCatalog from "./ShopeeProductCatalog";
 import TikTokConnectButton from "./TikTokConnectButton";
 import TikTokShopCatalog from "./TikTokShopCatalog";
+import TikTokShopConnectionSummary from "./TikTokShopConnectionSummary";
 
 type OmnichannelTab = "overview" | "products" | "orders" | "channels";
 
@@ -100,7 +101,7 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
 
       {activeTab === "channels" && <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"><div><h2 className="text-lg font-semibold">Kanal penjualan</h2><p className="mt-1 text-sm text-muted-foreground">Hubungkan marketplace dan kelola status koneksinya di sini.</p></div>
         <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">Shopee {environmentLabel}</h3><p className="text-xs text-muted-foreground">{environmentShops.length ? `${environmentShops.length} toko ${environmentLabel} terhubung` : "Belum ada toko terhubung"}</p></div></div>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>
-        <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-800"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">TikTok Shop</h3><p className="text-xs text-muted-foreground">{tiktokConfigured ? "Konfigurasi server tersedia. Hubungkan akun uji Development Shop untuk mencoba sinkronisasi." : "Siap untuk pengujian toko uji; konfigurasi koneksi belum terbaca pada deployment ini."}</p></div></div><TikTokConnectButton /></div>
+        <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-800"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">TikTok Shop</h3><p className="text-xs text-muted-foreground">{tiktokConfigured ? "Konfigurasi server tersedia. Toko uji dapat disambungkan untuk mencoba sinkronisasi." : "Konfigurasi koneksi belum terbaca pada deployment ini."}</p><TikTokShopConnectionSummary configured={tiktokConfigured} /></div></div><TikTokConnectButton /></div>
         {!tiktokConfigured && <div className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">Pengujian aplikasi yang belum terbit dapat dilakukan dengan akun Development Shop. Agar koneksi berfungsi di situs ini, pastikan <code>TIKTOK_APP_KEY</code>, <code>TIKTOK_APP_SECRET</code>, <code>TIKTOK_AUTHORIZATION_URL</code>, dan <code>TIKTOK_REDIRECT_URI</code> sudah diisi pada Environment Variables Vercel untuk deployment ini, lalu redeploy. Jangan kirim rahasia aplikasi melalui chat.</div>}
       </section>}
     </main>
