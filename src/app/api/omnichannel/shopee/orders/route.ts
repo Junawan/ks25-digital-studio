@@ -80,9 +80,12 @@ export async function POST(request: Request) {
     const shopId = typeof body?.shopId === "string" && /^\d+$/.test(body.shopId) ? Number(body.shopId) : NaN;
     if (!Number.isSafeInteger(shopId)) return Response.json({ error: "invalid_shop" }, { status: 400 });
     const now = Math.floor(Date.now() / 1000);
-    const timeTo = typeof body?.timeTo === "number" && Number.isSafeInteger(body.timeTo) ? body.timeTo : now;
+    const requestedTimeTo = typeof body?.timeTo === "number" && Number.isSafeInteger(body.timeTo) ? body.timeTo : now;
+    // Date inputs represent whole calendar days and their end timestamp is 23:59:59.
+    // For today's date that timestamp is still in the future, so cap it at now.
+    const timeTo = Math.min(requestedTimeTo, now);
     const timeFrom = typeof body?.timeFrom === "number" && Number.isSafeInteger(body.timeFrom) ? body.timeFrom : timeTo - 7 * 24 * 60 * 60;
-    if (timeFrom < 0 || timeTo <= timeFrom || timeTo - timeFrom > MAX_RANGE_SECONDS || timeTo > now + 300) {
+    if (timeFrom < 0 || timeFrom > now || timeTo <= timeFrom || timeTo - timeFrom > MAX_RANGE_SECONDS) {
       return Response.json({ error: "invalid_time_range" }, { status: 400 });
     }
     const status = typeof body?.status === "string" && body.status !== "ALL" ? body.status as OrderStatus : null;

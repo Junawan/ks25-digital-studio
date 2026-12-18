@@ -48,6 +48,7 @@ function toUnixStart(date: string) {
 }
 
 function toUnixEnd(date: string) {
+  if (date === dateInputValue(new Date())) return Math.floor(Date.now() / 1000);
   return Math.floor(new Date(`${date}T23:59:59`).getTime() / 1000);
 }
 
