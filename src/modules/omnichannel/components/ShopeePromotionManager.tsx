@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { LoaderCircle, Percent, Plus, RefreshCw } from "lucide-react";
+import { ExternalLink, LoaderCircle, Percent, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,14 @@ import type { ShopeeEnvironment } from "../shopee/config";
 
 type Discount = { discount_id: number | string; discount_name: string; status?: string; start_time?: number; end_time?: number };
 type ApiPayload = { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string; result?: { discount_list?: Discount[]; more?: boolean; total_count?: number; discount_id?: number | string; error_list?: Array<{ failed_reason?: string }> } };
+const sellerCenterPromotions = [
+  ["Iklan Shopee", "Penjualan & jangkauan"], ["Affiliate Marketing Solution", "Penjualan & jangkauan"], ["Shopee LIVE", "Penjualan & jangkauan"],
+  ["Diskon", "Promosi toko"], ["Voucher Toko Saya", "Promosi toko"], ["SPayLater Xtra 0%", "Promosi toko"], ["Flash Sale Toko Saya", "Promosi toko"],
+  ["Chat Broadcast", "Promosi toko"], ["Promo Ongkir Toko", "Promosi toko"], ["Iklan Eksternal Shopee", "Penjualan & jangkauan"], ["Hadiah Penilaian", "Promosi toko"],
+  ["Program Ekspor Shopee", "Program Shopee"], ["Koin Penjual", "Promosi toko"], ["Game Toko", "Promosi toko"], ["Promo Livestream Affiliate", "Penjualan & jangkauan"],
+  ["Program Nominasi Pintar", "Event Shopee"], ["Hemat Biaya Layanan Gratis Ongkir XTRA", "Event Shopee"], ["Promo XTRA", "Event Shopee"],
+  ["Live XTRA", "Event Shopee"], ["Promo XTRA+", "Event Shopee"], ["Video XTRA", "Event Shopee"],
+];
 const localDateTime = (date: Date) => { const offset = date.getTimezoneOffset(); return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16); };
 
 export default function ShopeePromotionManager({ shopId, environment }: { shopId: string; environment: ShopeeEnvironment }) {
@@ -78,6 +86,7 @@ export default function ShopeePromotionManager({ shopId, environment }: { shopId
     </form>
     {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
     <div><h3 className="font-semibold">Daftar promosi</h3>{loading ? <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>Memuat promosi…</p> : discounts.length ? <div className="mt-3 space-y-2">{discounts.map((discount) => <article key={String(discount.discount_id)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><p className="font-medium">{discount.discount_name}</p><p className="text-xs text-muted-foreground">ID {discount.discount_id} · {discount.start_time ? new Date(discount.start_time * 1000).toLocaleString("id-ID") : "—"} – {discount.end_time ? new Date(discount.end_time * 1000).toLocaleString("id-ID") : "—"}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{discount.status ?? "Status tidak tersedia"}</span></article>)}</div> : <p className="mt-2 text-sm text-muted-foreground">Belum ada promosi yang dikembalikan oleh Shopee.</p>}</div>
-    <p className="text-xs text-muted-foreground">Pembuatan promosi adalah perubahan langsung pada toko yang dipilih. Shopee dapat menolak item atau jadwal berdasarkan harga, stok, status produk, dan izin aplikasi.</p>
+    <section className="space-y-3 rounded-xl border p-4"><div><h3 className="font-semibold">Fitur promosi Seller Center</h3><p className="mt-1 text-xs text-muted-foreground">Hanya Diskon Toko yang dapat dibuat dari modul ini saat ini. Menu lain dibuka di Seller Center karena belum tersedia melalui cakupan API aplikasi yang terpasang.</p></div><div className="grid gap-2 sm:grid-cols-2">{sellerCenterPromotions.map(([title, group]) => <a key={title} href="https://seller.shopee.co.id/portal/marketing" target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm hover:bg-muted/50"><span><span className="block font-medium">{title}</span><span className="text-xs text-muted-foreground">{group} · Kelola di Seller Center</span></span><ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground"/></a>)}</div></section>
+    <p className="text-xs text-muted-foreground">Pembuatan promosi diskon adalah perubahan langsung pada toko yang dipilih. Shopee dapat menolak item atau jadwal berdasarkan harga, stok, status produk, dan izin aplikasi.</p>
   </section>;
 }

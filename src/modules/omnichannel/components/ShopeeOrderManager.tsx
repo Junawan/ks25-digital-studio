@@ -14,6 +14,9 @@ interface ShopeeOrder {
   createTime: number | null;
   totalAmount: number | null;
   currency: string;
+  shippingCarrier: string;
+  packageNumber: string;
+  trackingNumber: string;
   items: Array<{ name: string; variant: string; quantity: number; price: number | null; sku: string }>;
 }
 interface OrdersResponse {
@@ -36,6 +39,16 @@ const statusOptions: Array<{ value: OrderStatus; label: string }> = [
 
 const orderStatusLabels: Record<string, string> = Object.fromEntries(statusOptions.map(({ value, label }) => [value, label]));
 const numberFormat = new Intl.NumberFormat("id-ID");
+type ShipmentType = "ALL" | "REGULAR" | "INSTANT" | "EXPRESS" | "OTHER";
+type FulfillmentStage = "ALL" | "TO_PROCESS" | "PROCESSED";
+
+function shipmentType(order: ShopeeOrder): Exclude<ShipmentType, "ALL"> {
+  const carrier = order.shippingCarrier.toLowerCase();
+  if (/\binstant\b/.test(carrier)) return "INSTANT";
+  if (/kilat|same[ -]?day|\bsameday\b/.test(carrier)) return "EXPRESS";
+  if (/reguler|regular|standard|hemat|ekonomi/.test(carrier)) return "REGULAR";
+  return "OTHER";
+}
 
 function dateInputValue(date: Date) {
   const year = date.getFullYear();
@@ -69,12 +82,16 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<OrderStatus>("ALL");
+  const [shipmentTypeFilter, setShipmentTypeFilter] = useState<ShipmentType>("ALL");
+  const [fulfillmentStage, setFulfillmentStage] = useState<FulfillmentStage>("ALL");
   const [search, setSearch] = useState("");
   const [cursor, setCursor] = useState("");
   const [more, setMore] = useState(false);
   const [selectedOrderSns, setSelectedOrderSns] = useState<string[]>([]);
+  const [selectedLabelOrderSns, setSelectedLabelOrderSns] = useState<string[]>([]);
   const [cancelReason, setCancelReason] = useState("OUT_OF_STOCK");
   const [batching, setBatching] = useState(false);
+  const [printingLabels, setPrintingLabels] = useState(false);
   const [dateTo, setDateTo] = useState(() => dateInputValue(new Date()));
   const [dateFrom, setDateFrom] = useState(() => {
     const date = new Date();
@@ -145,10 +162,66 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
 
   const visibleOrders = orders.filter((order) => {
     const query = search.trim().toLowerCase();
-    return !query || order.orderSn.toLowerCase().includes(query)
+    const matchesQuery = !query || order.orderSn.toLowerCase().includes(query)
       || order.items.some((item) => item.name.toLowerCase().includes(query) || item.sku.toLowerCase().includes(query));
+    const matchesShipment = shipmentTypeFilter === "ALL" || shipmentType(order) === shipmentTypeFilter;
+    const matchesStage = fulfillmentStage === "ALL"
+      || (fulfillmentStage === "TO_PROCESS" && order.status === "READY_TO_SHIP")
+      || (fulfillmentStage === "PROCESSED" && ["PROCESSED", "SHIPPED"].includes(order.status));
+    return matchesQuery && matchesShipment && matchesStage;
   });
   const cancellableOrders = visibleOrders.filter((order) => order.status === "UNPAID" || order.status === "READY_TO_SHIP");
+  const countByShipment = (filter: ShipmentType) => orders.filter((order) => filter === "ALL" || shipmentType(order) === filter).length;
+  const countByStage = (filter: FulfillmentStage) => orders.filter((order) => filter === "ALL"
+    || (filter === "TO_PROCESS" && order.status === "READY_TO_SHIP")
+    || (filter === "PROCESSED" && ["PROCESSED", "SHIPPED"].includes(order.status))).length;
+
+  async function printSelectedLabels() {
+    if (!user || !selectedLabelOrderSns.length || printingLabels) return;
+    const selected = orders.filter((order) => selectedLabelOrderSns.includes(order.orderSn));
+    if (!window.confirm(`Minta label/resi Shopee untuk ${selected.length} pesanan? Shopee hanya dapat membuat label jika pesanan dan layanan kirim memenuhi syarat.`)) return;
+    setPrintingLabels(true);
+    try {
+      const request = async (action: string, rows: Array<{ orderSn: string; packageNumber?: string; trackingNumber?: string; documentType?: string }>) => fetch("/api/omnichannel/shopee/orders/shipping-documents", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ action, shopId, environment, orders: rows }), cache: "no-store",
+      });
+      const records = selected.map((order) => ({ orderSn: order.orderSn, ...(order.packageNumber ? { packageNumber: order.packageNumber } : {}), ...(order.trackingNumber ? { trackingNumber: order.trackingNumber } : {}) }));
+      const parameterResponse = await request("prepare", records);
+      const parameterPayload = await parameterResponse.json().catch(() => null) as { result?: { result_list?: Array<{ order_sn?: string; suggest_shipping_document_type?: string; selectable_shipping_document_type?: string[]; fail_message?: string }> }; error?: string; shopeeMessage?: string } | null;
+      if (!parameterResponse.ok) throw new Error(parameterPayload?.shopeeMessage ?? parameterPayload?.error ?? "Pilihan format resi gagal dimuat.");
+      const parameterByOrder = new Map((parameterPayload?.result?.result_list ?? []).map((row) => [String(row.order_sn ?? ""), row]));
+      const documentOrders = records.flatMap((record) => {
+        const parameter = parameterByOrder.get(record.orderSn);
+        const documentType = parameter?.suggest_shipping_document_type ?? parameter?.selectable_shipping_document_type?.[0];
+        return documentType && !parameter?.fail_message ? [{ ...record, documentType }] : [];
+      });
+      if (!documentOrders.length) throw new Error(parameterPayload?.result?.result_list?.[0]?.fail_message ?? "Shopee belum menyediakan format resi untuk pesanan terpilih.");
+      const createResponse = await request("create", documentOrders);
+      const createPayload = await createResponse.json().catch(() => null) as { error?: string; shopeeMessage?: string } | null;
+      if (!createResponse.ok) throw new Error(createPayload?.shopeeMessage ?? createPayload?.error ?? "Pembuatan label gagal.");
+      const resultResponse = await request("result", documentOrders);
+      const resultPayload = await resultResponse.json().catch(() => null) as { result?: { result_list?: Array<{ status?: string; fail_message?: string }> }; error?: string; shopeeMessage?: string } | null;
+      if (!resultResponse.ok) throw new Error(resultPayload?.shopeeMessage ?? resultPayload?.error ?? "Status label gagal diperiksa.");
+      const statuses = resultPayload?.result?.result_list ?? [];
+      if (statuses.some((row) => row.status !== "READY")) {
+        toast.error(statuses.find((row) => row.status === "FAILED")?.fail_message ?? "Label masih diproses Shopee. Pilih pesanan yang sama dan coba lagi beberapa saat nanti.");
+        return;
+      }
+      const downloadResponse = await request("download", documentOrders);
+      if (!downloadResponse.ok) {
+        const failure = await downloadResponse.json().catch(() => null) as { shopeeMessage?: string; error?: string } | null;
+        throw new Error(failure?.shopeeMessage ?? failure?.error ?? "File label gagal diunduh.");
+      }
+      const blob = await downloadResponse.blob();
+      const extension = (downloadResponse.headers.get("content-type") ?? "").includes("html") ? "html" : "pdf";
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = `shopee-resi-${Date.now()}.${extension}`; anchor.click(); URL.revokeObjectURL(url);
+      toast.success(`Label ${documentOrders.length} pesanan berhasil diunduh.`);
+      setSelectedLabelOrderSns([]);
+    } catch (labelError) { toast.error(labelError instanceof Error ? labelError.message : "Label gagal dibuat."); }
+    finally { setPrintingLabels(false); }
+  }
 
   async function cancelSelectedOrders() {
     if (!user || !selectedOrderSns.length || batching) return;
@@ -189,22 +262,29 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
       <label className="space-y-1 text-xs text-muted-foreground">Status pesanan<select disabled={loading} className="h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground disabled:opacity-60" value={status} onChange={(event) => setStatus(event.target.value as OrderStatus)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
       <label className="space-y-1 text-xs text-muted-foreground">Cari pada hasil yang dimuat<span className="relative block"><Search className="absolute left-3 top-3 h-4 w-4" /><input className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm text-foreground" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nomor pesanan, nama, SKU" /></span></label>
     </div>
-    <p className="text-xs text-muted-foreground">Rentang pencarian maksimal 15 hari. Daftar awal menampilkan 7 hari terakhir.</p>
+    <p className="text-xs text-muted-foreground">Rentang pencarian maksimal 15 hari. Hitungan menunjukkan pesanan yang sudah dimuat, bukan total toko. Muat halaman berikutnya untuk menambah hasil. Layanan yang tidak cukup jelas masuk ke “Lainnya”.</p>
 
     {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>}
     {loading && <div className="flex items-center gap-2 rounded-xl border border-dashed p-5 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Memuat pesanan dari Shopee…</div>}
-    {loaded && !loading && <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-medium">{visibleOrders.length} pesanan ditampilkan dari {orders.length} hasil</p>
-      <div className="flex flex-wrap items-center gap-2"><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cancellableOrders.length > 0 && cancellableOrders.every((order) => selectedOrderSns.includes(order.orderSn))} onChange={(event) => setSelectedOrderSns((current) => event.target.checked ? Array.from(new Set([...current, ...cancellableOrders.map((order) => order.orderSn)])).slice(0, 20) : current.filter((orderSn) => !cancellableOrders.some((order) => order.orderSn === orderSn)))} disabled={!cancellableOrders.length || batching}/>Pilih semua belum dikirim</label>
+    {loaded && !loading && <div className="space-y-3"><div className="flex flex-wrap gap-2" role="group" aria-label="Filter tipe pesanan">{([
+      ["ALL", "Semua"], ["REGULAR", "Reguler"], ["INSTANT", "Instant"], ["EXPRESS", "Pengiriman kilat"], ["OTHER", "Lainnya"],
+    ] as Array<[ShipmentType, string]>).map(([value, label]) => <button key={value} type="button" aria-pressed={shipmentTypeFilter === value} onClick={() => setShipmentTypeFilter(value)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${shipmentTypeFilter === value ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>{label} <span className="ml-1 font-semibold">{countByShipment(value)}</span></button>)}</div>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter tahap pemrosesan">{([
+        ["ALL", "Semua"], ["TO_PROCESS", "Perlu diproses"], ["PROCESSED", "Telah diproses"],
+      ] as Array<[FulfillmentStage, string]>).map(([value, label]) => <button key={value} type="button" aria-pressed={fulfillmentStage === value} onClick={() => setFulfillmentStage(value)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${fulfillmentStage === value ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>{label} <span className="ml-1 font-semibold">{countByStage(value)}</span></button>)}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-medium">{visibleOrders.length} pesanan ditampilkan dari {orders.length} hasil dimuat</p>
+      <div className="flex flex-wrap items-center gap-2"><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cancellableOrders.length > 0 && cancellableOrders.every((order) => selectedOrderSns.includes(order.orderSn))} onChange={(event) => setSelectedOrderSns((current) => event.target.checked ? Array.from(new Set([...current, ...cancellableOrders.map((order) => order.orderSn)])).slice(0, 20) : current.filter((orderSn) => !cancellableOrders.some((order) => order.orderSn === orderSn)))} disabled={!cancellableOrders.length || batching}/>Pilih semua untuk pembatalan</label>
         <select aria-label="Alasan pembatalan" className="h-9 rounded-lg border bg-background px-2 text-xs" value={cancelReason} onChange={(event) => setCancelReason(event.target.value)}><option value="OUT_OF_STOCK">Stok habis</option><option value="UNDELIVERABLE_AREA">Tidak dapat dikirim ke area</option></select>
         <Button type="button" size="sm" variant="destructive" onClick={() => void cancelSelectedOrders()} disabled={!selectedOrderSns.length || batching}>{batching ? "Memproses…" : `Batalkan ${selectedOrderSns.length} terpilih`}</Button>
       </div>
-    </div>}
+    </div></div>}
     {selectedOrderSns.length > 20 && <p role="alert" className="text-xs text-red-700">Pilih maksimal 20 pesanan per proses.</p>}
+    {selectedLabelOrderSns.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50 p-3"><div><p className="text-sm font-medium text-orange-950">{selectedLabelOrderSns.length} pesanan dipilih untuk label · Maksimal 50</p><p className="mt-1 text-xs text-orange-900">Aksi ini meminta dan mengunduh label yang sudah diizinkan Shopee; belum mengatur pickup/dropoff atau menandai pesanan dikirim.</p></div><Button type="button" size="sm" onClick={() => void printSelectedLabels()} disabled={printingLabels}>{printingLabels ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin"/> : <ShoppingBag className="mr-2 h-4 w-4"/>}Buat & unduh resi</Button></div>}
     {loaded && !loading && orders.length === 0 && <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Tidak ada pesanan untuk rentang tanggal dan status ini.</div>}
     {visibleOrders.length > 0 && <div className="space-y-3">{visibleOrders.map((order) => <article key={order.orderSn} className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-2">{(order.status === "UNPAID" || order.status === "READY_TO_SHIP") && <input type="checkbox" aria-label={`Pilih pesanan ${order.orderSn} untuk pembatalan`} checked={selectedOrderSns.includes(order.orderSn)} disabled={batching || (!selectedOrderSns.includes(order.orderSn) && selectedOrderSns.length >= 20)} onChange={(event) => setSelectedOrderSns((current) => event.target.checked ? [...current, order.orderSn] : current.filter((orderSn) => orderSn !== order.orderSn))}/>}<div><p className="font-semibold">{order.orderSn}</p><p className="mt-1 text-xs text-muted-foreground">{order.createTime ? new Date(order.createTime * 1000).toLocaleString("id-ID") : "Tanggal tidak tersedia"}</p></div></div>
-        <div className="text-right"><span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-900">{orderStatusLabels[order.status] ?? order.status}</span><p className="mt-2 text-sm font-semibold">{money(order.totalAmount, order.currency)}</p></div>
+        <div className="flex items-start gap-2">{(order.status === "UNPAID" || order.status === "READY_TO_SHIP") && <input type="checkbox" aria-label={`Pilih pesanan ${order.orderSn} untuk pembatalan`} checked={selectedOrderSns.includes(order.orderSn)} disabled={batching || (!selectedOrderSns.includes(order.orderSn) && selectedOrderSns.length >= 20)} onChange={(event) => setSelectedOrderSns((current) => event.target.checked ? [...current, order.orderSn] : current.filter((orderSn) => orderSn !== order.orderSn))}/>}<div>{["READY_TO_SHIP", "PROCESSED", "SHIPPED"].includes(order.status) && <label className="mr-2 inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label={`Pilih pesanan ${order.orderSn} untuk label`} checked={selectedLabelOrderSns.includes(order.orderSn)} disabled={printingLabels || (!selectedLabelOrderSns.includes(order.orderSn) && selectedLabelOrderSns.length >= 50)} onChange={(event) => setSelectedLabelOrderSns((current) => event.target.checked ? [...current, order.orderSn] : current.filter((orderSn) => orderSn !== order.orderSn))}/>Resi</label>}<p className="font-semibold">{order.orderSn}</p><p className="mt-1 text-xs text-muted-foreground">{order.createTime ? new Date(order.createTime * 1000).toLocaleString("id-ID") : "Tanggal tidak tersedia"}</p></div></div>
+        <div className="text-right"><span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-900">{orderStatusLabels[order.status] ?? order.status}</span>{order.shippingCarrier && <p className="mt-1 text-xs text-muted-foreground">{order.shippingCarrier}</p>}<p className="mt-2 text-sm font-semibold">{money(order.totalAmount, order.currency)}</p></div>
       </div>
       {order.items.length > 0 ? <ul className="mt-3 divide-y rounded-lg bg-muted/30 px-3">{order.items.map((item, index) => <li key={`${order.orderSn}-${item.sku}-${index}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><div><p className="font-medium">{item.name}{item.variant ? ` · ${item.variant}` : ""}</p><p className="text-xs text-muted-foreground">{item.sku ? `SKU ${item.sku} · ` : ""}Qty {numberFormat.format(item.quantity)}</p></div>{item.price !== null && <span className="text-muted-foreground">{money(item.price, order.currency)} / unit</span>}</li>)}</ul> : <p className="mt-3 rounded-lg bg-muted/30 p-3 text-xs text-muted-foreground">Rincian item tidak dikirim oleh API untuk pesanan ini.</p>}
     </article>)}</div>}

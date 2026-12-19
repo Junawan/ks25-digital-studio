@@ -227,22 +227,26 @@ export async function POST(request: Request) {
       };
     });
 
-    let models: Array<{ modelId: string; name: string; sku: string; price: number | null; stock: number | null; locations: Array<{ locationId: string; stock: number }> }> = [];
+    let models: Array<{ modelId: string; name: string; tierIndex: number[]; sku: string; price: number | null; stock: number | null; weight: number | null; dimension: { height: number; length: number; width: number } | null; locations: Array<{ locationId: string; stock: number }> }> = [];
+    let tiers: Array<{ name: string; options: string[] }> = [];
     if (requestedItemId && body?.includeModels === true) {
-      type ModelListResponse = { model?: Array<{ model_id?: number | string; model_sku?: string; model_status?: string; price_info?: Array<{ original_price?: number; current_price?: number }>;
+      type ModelListResponse = { model?: Array<{ model_id?: number | string; model_sku?: string; model_status?: string; weight?: number | string; dimension?: { package_height?: number; package_length?: number; package_width?: number }; price_info?: Array<{ original_price?: number; current_price?: number }>;
         stock_info_v2?: { summary_info?: { total_available_stock?: number }; seller_stock?: Array<{ location_id?: string; stock?: number }> }; tier_index?: number[] }>;
         tier_variation?: Array<{ name?: string; option_list?: Array<{ option?: string }> }> };
       const response = await getWithTokenRecovery<ModelListResponse>("/api/v2/product/get_model_list", { item_id: requestedItemId });
-      const tiers = response?.tier_variation ?? [];
+      tiers = (response?.tier_variation ?? []).map((tier) => ({ name: String(tier.name ?? ""), options: (tier.option_list ?? []).map((option) => String(option.option ?? "")) }));
       models = (response?.model ?? []).map((model) => {
         const priceInfo = model.price_info?.[0];
         const locationStock = model.stock_info_v2?.seller_stock ?? [];
-        const tierName = (model.tier_index ?? []).map((index, tierIndex) => tiers[tierIndex]?.option_list?.[index]?.option ?? "")
+        const tierName = (model.tier_index ?? []).map((index, tierIndex) => tiers[tierIndex]?.options?.[index] ?? "")
           .filter(Boolean).join(" / ");
         return {
           modelId: String(model.model_id ?? "0"),
           name: tierName || "Produk utama",
+          tierIndex: model.tier_index ?? [],
           sku: String(model.model_sku ?? ""),
+          weight: model.weight == null ? null : safeNumber(model.weight),
+          dimension: model.dimension ? { height: safeNumber(model.dimension.package_height), length: safeNumber(model.dimension.package_length), width: safeNumber(model.dimension.package_width) } : null,
           price: priceInfo ? safeNumber(priceInfo.original_price ?? priceInfo.current_price) : null,
           stock: locationStock.reduce((sum, entry) => sum + safeNumber(entry.stock), 0),
           locations: locationStock.map((entry) => ({ locationId: String(entry.location_id ?? ""), stock: safeNumber(entry.stock) })),
@@ -250,14 +254,14 @@ export async function POST(request: Request) {
       });
       if (!models.length && products.length) {
         const product = products[0];
-        models = [{ modelId: "0", name: "Produk utama", sku: product.sku, price: product.price, stock: product.stock,
+        models = [{ modelId: "0", name: "Produk utama", tierIndex: [], weight: null, dimension: null, sku: product.sku, price: product.price, stock: product.stock,
           locations: (product.sellerStock ?? []).map((entry) => ({ locationId: entry.locationId, stock: entry.stock })) }];
       }
     }
 
     return Response.json({
       products,
-      ...(requestedItemId && body?.includeModels === true ? { models } : {}),
+      ...(requestedItemId && body?.includeModels === true ? { models, tiers } : {}),
       totalCount: requestedItemId ? products.length : typeof list.total_count === "number" ? list.total_count : products.length,
       listedCount: itemIds.length,
       detailCount: details.length,

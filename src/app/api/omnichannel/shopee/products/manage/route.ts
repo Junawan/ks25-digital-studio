@@ -28,10 +28,11 @@ function isInvalidToken(error: unknown) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null) as {
+  const body = await request.json().catch(() => null) as (Record<string, unknown> & {
     shopId?: unknown; environment?: unknown; itemId?: unknown; action?: unknown;
     itemName?: unknown; description?: unknown; itemStatus?: unknown; imageIds?: unknown; priceList?: unknown; stockList?: unknown;
-  } | null;
+    tierName?: unknown; option?: unknown; options?: unknown; existingModels?: unknown; tierIndex?: unknown; price?: unknown; stock?: unknown; modelSku?: unknown; weight?: unknown; dimension?: unknown;
+  }) | null;
   if (!body) return Response.json({ error: "invalid_request_body" }, { status: 400 });
   const environment: ShopeeEnvironment = body?.environment === "live" ? "live" : "sandbox";
   const config = getShopeeEnvironmentConfig(environment);
@@ -97,10 +98,43 @@ export async function POST(request: Request) {
       return { model_id: Number(row.modelId), seller_stock: sellerStock };
     }) };
     path = "/api/v2/product/update_stock";
+  } else if (action === "add_variant") {
+    const tierName = typeof body.tierName === "string" ? body.tierName.trim() : "";
+    const option = typeof body.option === "string" ? body.option.trim() : "";
+    const options = Array.isArray(body.options) ? body.options.filter((value): value is string => typeof value === "string").map((value) => value.trim()) : [];
+    const models = Array.isArray(body.existingModels) ? body.existingModels : [];
+    const tierIndex = Array.isArray(body.tierIndex) ? body.tierIndex.map(Number) : [];
+    const price = Number(body.price);
+    const stock = Number(body.stock);
+    const sku = typeof body.modelSku === "string" ? body.modelSku.trim() : "";
+    const weight = Number(body.weight);
+    const dimension = body.dimension && typeof body.dimension === "object" ? body.dimension as Record<string, unknown> : null;
+    const packageHeight = Number(dimension?.height);
+    const packageLength = Number(dimension?.length);
+    const packageWidth = Number(dimension?.width);
+    if (!tierName || tierName.length > 20 || !option || option.length > 20 || options.length < 1 || options.length >= 20
+      || options.some((value) => !value || value.length > 20) || options.some((value) => value.toLowerCase() === option.toLowerCase())
+      || models.length < 1 || models.length > 50 || models.some((model) => !model || typeof model !== "object"
+        || !/^\d+$/.test(String((model as { modelId?: unknown }).modelId))
+        || !Array.isArray((model as { tierIndex?: unknown }).tierIndex)
+        || (model as { tierIndex: unknown[] }).tierIndex.some((index) => !Number.isSafeInteger(Number(index)) || Number(index) < 0))
+      || tierIndex.length !== 1 || !Number.isSafeInteger(tierIndex[0]) || tierIndex[0] !== options.length
+      || !Number.isFinite(price) || price <= 0 || !Number.isSafeInteger(stock) || stock < 0 || sku.length > 100
+      || !Number.isFinite(weight) || weight <= 0 || !Number.isSafeInteger(packageHeight) || packageHeight <= 0
+      || !Number.isSafeInteger(packageLength) || packageLength <= 0 || !Number.isSafeInteger(packageWidth) || packageWidth <= 0) {
+      return Response.json({ error: "invalid_variant_request" }, { status: 400 });
+    }
+    payload = {
+      item_id: itemId,
+      tier_variation: [{ name: tierName, option_list: [...options, option].map((value) => ({ option: value })) }],
+      model_list: models.map((model) => ({ tier_index: (model as { tierIndex: number[] }).tierIndex, model_id: Number((model as { modelId: string }).modelId) })),
+    };
+    path = "/api/v2/product/update_tier_variation";
   } else {
     return Response.json({ error: "unsupported_product_action" }, { status: 400 });
   }
 
+  let variantStructureUpdated = false;
   try {
     const identity = await verifyFirebaseIdToken(idToken);
     const db = getAdminDb();
@@ -135,15 +169,15 @@ export async function POST(request: Request) {
       await tokenRef.set({ accessToken: token.accessToken, refreshToken: token.refreshToken,
         accessTokenExpiresAt: token.accessTokenExpiresAt, ...(token.refreshTokenExpiresAt ? { refreshTokenExpiresAt: token.refreshTokenExpiresAt } : {}), updatedAt: Timestamp.now() }, { merge: true });
     }
-    async function callApi() {
+    async function callApi(apiPath = path, apiPayload = payload) {
       const timestamp = Math.floor(Date.now() / 1000);
-      const url = new URL(path, apiHost);
+      const url = new URL(apiPath, apiHost);
       url.searchParams.set("partner_id", apiConfig.partnerId);
       url.searchParams.set("timestamp", String(timestamp));
       url.searchParams.set("access_token", token.accessToken);
       url.searchParams.set("shop_id", String(shopId));
-      url.searchParams.set("sign", sign(apiConfig.partnerId, path, timestamp, apiConfig.partnerKey, token.accessToken, String(shopId)));
-      const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      url.searchParams.set("sign", sign(apiConfig.partnerId, apiPath, timestamp, apiConfig.partnerKey, token.accessToken, String(shopId)));
+      const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(apiPayload),
         cache: "no-store", signal: AbortSignal.timeout(15_000) });
       const data = await response.json().catch(() => null) as { error?: string; message?: string; request_id?: string; response?: unknown } | null;
       if (!response.ok || !data || data.error) {
@@ -160,12 +194,27 @@ export async function POST(request: Request) {
     let result;
     try { result = await callApi(); }
     catch (error) { if (!isInvalidToken(error)) throw error; await refreshToken(); result = await callApi(); }
+    if (action === "add_variant") {
+      variantStructureUpdated = true;
+      const newModelPayload = { item_id: itemId, model_list: [{
+        tier_index: (body?.tierIndex as number[]), original_price: Number(body?.price), model_sku: String(body?.modelSku ?? ""),
+        seller_stock: [{ stock: Number(body?.stock) }], weight: Number(body?.weight),
+        dimension: { package_height: Number((body?.dimension as Record<string, unknown>).height), package_length: Number((body?.dimension as Record<string, unknown>).length), package_width: Number((body?.dimension as Record<string, unknown>).width) },
+      }] };
+      const addPath = "/api/v2/product/add_model";
+      try { result = await callApi(addPath, newModelPayload); }
+      catch (error) {
+        if (!isInvalidToken(error)) throw error;
+        await refreshToken();
+        result = await callApi(addPath, newModelPayload);
+      }
+    }
     return Response.json({ action, result: result.response ?? {}, requestId: result.request_id ?? "", warning: result.message ?? "" }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const apiError = error as ApiError;
     const reason = error instanceof Error && error.message === "shopee_refresh_failed" ? "shopee_refresh_failed"
       : error instanceof Error && error.message === "shopee_api_error" ? "shopee_api_error" : "product_update_failed";
-    return Response.json({ error: reason, ...(apiError.shopeeError ? { shopeeError: apiError.shopeeError } : {}),
+    return Response.json({ error: reason, ...(action === "add_variant" && variantStructureUpdated ? { partial: true } : {}), ...(apiError.shopeeError ? { shopeeError: apiError.shopeeError } : {}),
       ...(apiError.shopeeMessage ? { shopeeMessage: apiError.shopeeMessage } : {}), ...(apiError.requestId ? { requestId: apiError.requestId } : {}) },
     { status: 502, headers: { "Cache-Control": "no-store" } });
   }

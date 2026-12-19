@@ -37,6 +37,9 @@ type OrderDetail = {
   total_amount?: number;
   currency?: string;
   item_list?: OrderItem[];
+  shipping_carrier?: string;
+  tracking_number?: string;
+  package_list?: Array<{ shipping_carrier?: string; package_number?: string; tracking_number?: string; logistics_channel_id?: number }>;
 };
 
 function signature(partnerId: string, path: string, timestamp: number, partnerKey: string, accessToken?: string, shopId?: string) {
@@ -192,7 +195,7 @@ export async function POST(request: Request) {
     if (orderSns.length) {
       const details = await getWithTokenRecovery<OrderDetailResponse>(ORDER_DETAIL_PATH, {
         order_sn_list: orderSns.join(","),
-        response_optional_fields: "item_list",
+        response_optional_fields: "item_list,package_list,shipping_carrier",
       });
       orderDetails = details?.order_list ?? [];
     }
@@ -206,6 +209,9 @@ export async function POST(request: Request) {
         createTime: typeof order?.create_time === "number" ? order.create_time : null,
         totalAmount: typeof order?.total_amount === "number" ? order.total_amount : null,
         currency: String(order?.currency ?? "IDR"),
+        shippingCarrier: String(order?.package_list?.[0]?.shipping_carrier ?? order?.shipping_carrier ?? ""),
+        packageNumber: String(order?.package_list?.[0]?.package_number ?? ""),
+        trackingNumber: String(order?.package_list?.[0]?.tracking_number ?? order?.tracking_number ?? ""),
         items: (order?.item_list ?? []).map((item) => ({
           name: String(item.item_name ?? "Produk"),
           variant: String(item.model_name ?? ""),
