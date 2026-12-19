@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, RefreshCw, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/core/providers/AuthProvider";
+import type { ShopeeEnvironment } from "../shopee/config";
 
 interface TikTokShopSummary {
   shopId: string;
@@ -12,12 +13,16 @@ interface TikTokShopSummary {
   sellerType: string;
 }
 
-export default function TikTokShopConnectionSummary({ configured }: { configured: boolean }) {
+export default function TikTokShopConnectionSummary({ configured, environment }: { configured: boolean; environment: ShopeeEnvironment }) {
   const { user } = useAuth();
   const [shops, setShops] = useState<TikTokShopSummary[]>([]);
   const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const visibleShops = shops.filter((shop) => {
+    const isSandbox = /^SANDBOX(?:_|$)/i.test(shop.name);
+    return environment === "sandbox" ? isSandbox : !isSandbox;
+  });
 
   const refresh = useCallback(async () => {
     if (!configured || !user) return;
@@ -47,8 +52,8 @@ export default function TikTokShopConnectionSummary({ configured }: { configured
 
   return <div className="w-full sm:w-auto sm:min-w-64">
     {loading ? <p className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Memeriksa otorisasi toko…</p>
-      : shops.length ? <div className="space-y-1">
-        {shops.map((shop) => {
+      : visibleShops.length ? <div className="space-y-1">
+        {visibleShops.map((shop) => {
           const developmentShop = /^SANDBOX(?:_|$)/i.test(shop.name);
           return <div key={shop.shopId} className="flex flex-wrap items-center gap-1.5 text-xs">
             <Store className="h-3.5 w-3.5 text-emerald-700" />
@@ -58,7 +63,7 @@ export default function TikTokShopConnectionSummary({ configured }: { configured
         })}
         {warning && <p role="status" className="text-xs text-amber-800">Sebagian koneksi perlu diperiksa: {warning}</p>}
       </div>
-      : <p className="text-xs text-muted-foreground">{error ? `Status toko belum dapat dimuat: ${error}` : warning ? `Otorisasi tersimpan, tetapi daftar toko gagal dimuat (${warning}).` : configured ? "Belum ada toko yang terbaca. Segarkan untuk mencoba lagi." : "Konfigurasi TikTok belum tersedia di deployment ini."}</p>}
+      : <p className="text-xs text-muted-foreground">{error ? `Status toko belum dapat dimuat: ${error}` : warning ? `Daftar toko gagal dimuat (${warning}).` : configured && shops.length ? `Belum ada toko TikTok untuk mode ${environment === "sandbox" ? "Test / Sandbox" : "Live"}.` : configured ? "Belum ada toko yang terbaca. Segarkan untuk mencoba lagi." : "Konfigurasi TikTok belum tersedia di deployment ini."}</p>}
     <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs" onClick={() => void refresh()} disabled={!configured || loading}>
       <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Segarkan status TikTok
     </Button>

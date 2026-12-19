@@ -5,6 +5,7 @@ import { LoaderCircle, RefreshCw, Store } from "lucide-react";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
 import TikTokConnectButton from "./TikTokConnectButton";
+import type { ShopeeEnvironment } from "../shopee/config";
 
 interface TikTokShop { shopId: string; name: string; region: string; sellerType: string }
 interface TikTokProduct {
@@ -23,7 +24,7 @@ function statusLabel(status: string) {
   return labels[status] ?? (status || "Status tidak diketahui");
 }
 
-export default function TikTokShopCatalog({ configured }: { configured: boolean }) {
+export default function TikTokShopCatalog({ configured, environment }: { configured: boolean; environment: ShopeeEnvironment }) {
   const { user } = useAuth();
   const [shops, setShops] = useState<TikTokShop[]>([]);
   const [selectedShopId, setSelectedShopId] = useState("");
@@ -34,6 +35,10 @@ export default function TikTokShopCatalog({ configured }: { configured: boolean 
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
+  const environmentShops = shops.filter((shop) => {
+    const isSandbox = /^SANDBOX(?:_|$)/i.test(shop.name);
+    return environment === "sandbox" ? isSandbox : !isSandbox;
+  });
 
   const requestHeaders = useCallback(async () => ({ Authorization: `Bearer ${await user!.getIdToken()}`, "Content-Type": "application/json" }), [user]);
 
@@ -47,7 +52,6 @@ export default function TikTokShopCatalog({ configured }: { configured: boolean 
       if (!response.ok) throw new Error(result?.error ?? "Daftar toko TikTok gagal dimuat.");
       const loaded = Array.isArray(result?.shops) ? result.shops : [];
       setShops(loaded);
-      setSelectedShopId((current) => loaded.some((shop) => shop.shopId === current) ? current : loaded[0]?.shopId ?? "");
       setWarning(result?.warning ?? "");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Daftar toko TikTok gagal dimuat.");
@@ -57,6 +61,14 @@ export default function TikTokShopCatalog({ configured }: { configured: boolean 
   }, [requestHeaders, user]);
 
   useEffect(() => { void loadShops(); }, [loadShops]);
+
+  useEffect(() => {
+    if (environmentShops.some((shop) => shop.shopId === selectedShopId)) return;
+    setSelectedShopId(environmentShops[0]?.shopId ?? "");
+    setProducts([]);
+    setTotalCount(0);
+    setNextPageToken("");
+  }, [environment, shops, selectedShopId]);
 
   async function loadProducts(pageToken = "", append = false) {
     if (!user || !selectedShopId) return;
@@ -98,12 +110,12 @@ export default function TikTokShopCatalog({ configured }: { configured: boolean 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Store className="h-4 w-4 text-emerald-700" />
-        <span className="font-medium">Toko TikTok Shop</span>
-        {shops.length > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{shops.length} terhubung</span>}
+        <span className="font-medium">Toko TikTok Shop · {environment === "sandbox" ? "Test / Sandbox" : "Live"}</span>
+        {environmentShops.length > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{environmentShops.length} terhubung</span>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {shops.length > 1 && <select aria-label="Pilih toko TikTok Shop" className="h-9 rounded-lg border bg-background px-3 text-sm" value={selectedShopId} onChange={(event) => setSelectedShopId(event.target.value)}>
-          {shops.map((shop) => <option key={shop.shopId} value={shop.shopId}>{shop.name} · {shop.shopId}</option>)}
+        {environmentShops.length > 1 && <select aria-label="Pilih toko TikTok Shop" className="h-9 rounded-lg border bg-background px-3 text-sm" value={selectedShopId} onChange={(event) => setSelectedShopId(event.target.value)}>
+          {environmentShops.map((shop) => <option key={shop.shopId} value={shop.shopId}>{shop.name} · {shop.shopId}</option>)}
         </select>}
         <Button type="button" variant="outline" size="sm" onClick={() => void loadShops()} disabled={!configured || loadingShops}>
           <RefreshCw className={`mr-2 h-4 w-4 ${loadingShops ? "animate-spin" : ""}`} />Segarkan toko
@@ -116,13 +128,13 @@ export default function TikTokShopCatalog({ configured }: { configured: boolean 
     {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
     {warning && !error && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">Sebagian koneksi TikTok perlu diperiksa: {warning}</p>}
 
-    {configured && !loadingShops && shops.length === 0 && <div className="rounded-xl border border-dashed p-5">
-      <p className="mb-3 text-sm text-muted-foreground">Belum ada toko TikTok Shop yang terhubung ke ruang kerja ini.</p>
+    {configured && !loadingShops && environmentShops.length === 0 && <div className="rounded-xl border border-dashed p-5">
+      <p className="mb-3 text-sm text-muted-foreground">{shops.length ? `Belum ada toko TikTok Shop untuk mode ${environment === "sandbox" ? "Test / Sandbox" : "Live"}.` : "Belum ada toko TikTok Shop yang terhubung ke ruang kerja ini."}</p>
       <TikTokConnectButton />
     </div>}
 
-    {selectedShopId && <>
-      {shops.filter((shop) => shop.shopId === selectedShopId).map((shop) => <div key={shop.shopId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 p-3 text-sm">
+    {selectedShopId && environmentShops.some((shop) => shop.shopId === selectedShopId) && <>
+      {environmentShops.filter((shop) => shop.shopId === selectedShopId).map((shop) => <div key={shop.shopId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 p-3 text-sm">
         <div><p className="font-semibold">{shop.name}</p><p className="text-xs text-muted-foreground">ID {shop.shopId} · {shop.region || "Wilayah tidak tersedia"} · Terhubung</p></div>
         <Button type="button" variant="outline" size="sm" onClick={() => void loadProducts()} disabled={loadingProducts}>
           {loadingProducts ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}Muat ulang katalog
