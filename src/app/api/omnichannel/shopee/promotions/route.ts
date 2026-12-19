@@ -9,7 +9,8 @@ type Token = { companyId: string; shopId: number; environment?: ShopeeEnvironmen
 type ApiError = Error & { shopeeError?: string; shopeeMessage?: string; requestId?: string };
 const pathFor = (action: string) => action === "list" ? "/api/v2/discount/get_discount_list"
   : action === "create" ? "/api/v2/discount/add_discount"
-    : action === "add_item" ? "/api/v2/discount/add_discount_item" : "";
+    : action === "add_item" ? "/api/v2/discount/add_discount_item"
+      : action === "flash_list" ? "/api/v2/shop_flash_sale/get_shop_flash_sale_list" : "";
 function sign(partnerId: string, path: string, timestamp: number, key: string, accessToken = "", shopId = "") {
   return createHmac("sha256", key).update(`${partnerId}${path}${timestamp}${accessToken}${shopId}`).digest("hex");
 }
@@ -31,12 +32,20 @@ export async function POST(request: Request) {
   if (!idToken) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   let payload: Record<string, unknown> = {};
-  const method = action === "list" ? "GET" : "POST";
+  const method = action === "list" || action === "flash_list" ? "GET" : "POST";
   if (action === "list") {
     const pageNo = Number(body.pageNo ?? 1);
     const pageSize = Number(body.pageSize ?? 50);
     if (!Number.isSafeInteger(pageNo) || pageNo < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) return Response.json({ error: "invalid_pagination" }, { status: 400 });
     payload = { discount_status: "all", page_no: pageNo, page_size: pageSize };
+  } else if (action === "flash_list") {
+    const offset = Number(body.offset ?? 0);
+    const limit = Number(body.limit ?? 50);
+    const type = Number(body.type ?? 0);
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || ![0, 1, 2, 3].includes(type)) {
+      return Response.json({ error: "invalid_flash_sale_pagination" }, { status: 400 });
+    }
+    payload = { type, offset, limit };
   } else if (action === "create") {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const startTime = Number(body.startTime);

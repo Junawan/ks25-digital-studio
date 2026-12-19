@@ -7,7 +7,8 @@ import { getShopeeEnvironmentConfig, getShopeeShopTokenDocumentId, type ShopeeEn
 export const runtime = "nodejs";
 type ShippingOrder = { orderSn: string; packageNumber?: string; trackingNumber?: string; documentType?: string };
 type ShopToken = { companyId: string; shopId: number; environment?: ShopeeEnvironment; accessToken: string; refreshToken: string; accessTokenExpiresAt?: Timestamp };
-type ShopeeError = Error & { shopeeError?: string; shopeeMessage?: string; requestId?: string };
+type FailedDocument = { order_sn?: string; fail_error?: string; fail_message?: string; package_number?: string };
+type ShopeeError = Error & { shopeeError?: string; shopeeMessage?: string; requestId?: string; resultList?: FailedDocument[] };
 const paths = {
   prepare: "/api/v2/logistics/get_shipping_document_parameter",
   create: "/api/v2/logistics/create_shipping_document",
@@ -74,10 +75,18 @@ export async function POST(request: Request) {
         if (!response.ok) throw new Error("shopee_document_download_failed");
         return { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/pdf" };
       }
-      const result = await response.json().catch(() => null) as { error?: string; message?: string; request_id?: string; response?: unknown } | null;
+      const result = await response.json().catch(() => null) as { error?: string; message?: string; request_id?: string; response?: { result_list?: FailedDocument[] } | unknown; result_list?: FailedDocument[] } | null;
       if (!response.ok || !result || result.error) {
         const error = new Error("shopee_api_error") as ShopeeError;
         error.shopeeError = result?.error; error.shopeeMessage = result?.message?.slice(0, 220); error.requestId = result?.request_id;
+        const responseBody = result?.response && typeof result.response === "object" ? result.response as { result_list?: FailedDocument[] } : null;
+        const failures = result?.result_list ?? responseBody?.result_list;
+        if (Array.isArray(failures)) error.resultList = failures.slice(0, 50).map((entry) => ({
+          ...(entry.order_sn ? { order_sn: String(entry.order_sn).slice(0, 64) } : {}),
+          ...(entry.fail_error ? { fail_error: String(entry.fail_error).slice(0, 100) } : {}),
+          ...(entry.fail_message ? { fail_message: String(entry.fail_message).slice(0, 240) } : {}),
+          ...(entry.package_number ? { package_number: String(entry.package_number).slice(0, 100) } : {}),
+        }));
         throw error;
       }
       return result;
@@ -111,6 +120,7 @@ export async function POST(request: Request) {
     const reason = error instanceof Error && error.message === "shopee_refresh_failed" ? "shopee_refresh_failed"
       : error instanceof Error && error.message === "shopee_document_download_failed" ? "shopee_document_download_failed" : "shopee_api_error";
     return Response.json({ error: reason, ...(apiError.shopeeError ? { shopeeError: apiError.shopeeError } : {}),
-      ...(apiError.shopeeMessage ? { shopeeMessage: apiError.shopeeMessage } : {}), ...(apiError.requestId ? { requestId: apiError.requestId } : {}) }, { status: 502 });
+      ...(apiError.shopeeMessage ? { shopeeMessage: apiError.shopeeMessage } : {}), ...(apiError.requestId ? { requestId: apiError.requestId } : {}),
+      ...(apiError.resultList ? { resultList: apiError.resultList } : {}) }, { status: 502 });
   }
 }

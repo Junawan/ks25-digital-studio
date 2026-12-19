@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, CircleHelp, LayoutDashboard, LoaderCircle, Package, Percent, ShoppingBag, Store, Wifi } from "lucide-react";
+import { ArrowLeft, BellRing, CircleHelp, LayoutDashboard, LoaderCircle, Package, Percent, ShoppingBag, Store, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/core/providers/AuthProvider";
 import type { ShopeeEnvironment } from "../shopee/config";
 import { useShopeeConnectedShops } from "../hooks/useShopeeConnectedShops";
 import ShopeeConnectButton from "./ShopeeConnectButton";
@@ -15,6 +16,7 @@ import TikTokShopCatalog from "./TikTokShopCatalog";
 import TikTokShopConnectionSummary from "./TikTokShopConnectionSummary";
 
 type OmnichannelTab = "overview" | "products" | "orders" | "promotions" | "channels";
+type ShopeePushConfig = { callback_url?: string; push_config_on_list?: number[]; push_config_off_list?: number[]; live_push_status?: string };
 
 const tabs: Array<{ id: OmnichannelTab; label: string; icon: typeof LayoutDashboard }> = [
   { id: "overview", label: "Ringkasan", icon: LayoutDashboard },
@@ -30,10 +32,30 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
   const [selectedShopId, setSelectedShopId] = useState("");
   const [productChannel, setProductChannel] = useState<"shopee" | "tiktok">("shopee");
   const [tiktokShopCount, setTiktokShopCount] = useState<number | null>(null);
+  const [pushConfig, setPushConfig] = useState<ShopeePushConfig | null>(null);
+  const [pushConfigLoading, setPushConfigLoading] = useState(false);
+  const [pushConfigError, setPushConfigError] = useState("");
+  const { user } = useAuth();
   const { shops, loading, error, reload } = useShopeeConnectedShops();
   const environmentShops = shops.filter((shop) => shop.environment === selectedEnvironment);
   const selectedShop = environmentShops.find((shop) => shop.shopId === selectedShopId) ?? environmentShops[0];
   const environmentLabel = selectedEnvironment === "live" ? "Live" : "Sandbox";
+
+  async function manageShopeePush(action: "get" | "enable") {
+    if (!user || !selectedShop) return;
+    if (action === "enable" && !window.confirm(`Aktifkan notifikasi status pesanan, nomor resi, pembaruan promosi, dan masa berlaku otorisasi Shopee untuk aplikasi ${environmentLabel}? Ini mengubah konfigurasi push aplikasi Shopee pada mode ${environmentLabel}.`)) return;
+    setPushConfigLoading(true); setPushConfigError("");
+    try {
+      const response = await fetch("/api/omnichannel/shopee/push-config", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ action, shopId: selectedShop.shopId, environment: selectedEnvironment }), cache: "no-store",
+      });
+      const payload = await response.json().catch(() => null) as { config?: ShopeePushConfig; error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string } | null;
+      if (!response.ok || !payload?.config) throw new Error(payload?.shopeeMessage || payload?.shopeeError || `${payload?.error ?? "Permintaan konfigurasi notifikasi gagal."}${payload?.requestId ? ` · ID ${payload.requestId}` : ""}`);
+      setPushConfig(payload.config);
+    } catch (error) { setPushConfigError(error instanceof Error ? error.message : "Konfigurasi notifikasi Shopee gagal dimuat."); }
+    finally { setPushConfigLoading(false); }
+  }
 
   return (
     <main className="mx-auto max-w-6xl space-y-6">
@@ -117,6 +139,12 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
         <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">Shopee {environmentLabel}</h3><p className="text-xs text-muted-foreground">{environmentShops.length ? `${environmentShops.length} toko ${environmentLabel} terhubung` : "Belum ada toko terhubung"}</p></div></div>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>
         <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-800"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">TikTok Shop · {environmentLabel}</h3><p className="text-xs text-muted-foreground">{tiktokConfigured ? "Konfigurasi server tersedia. Hubungkan toko untuk mode yang dipilih." : "Konfigurasi koneksi belum terbaca pada deployment ini."}</p><TikTokShopConnectionSummary configured={tiktokConfigured} environment={selectedEnvironment} /></div></div><TikTokConnectButton /></div>
         {!tiktokConfigured && <div className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">Pengujian aplikasi yang belum terbit dapat dilakukan dengan akun Development Shop. Agar koneksi berfungsi di situs ini, pastikan <code>TIKTOK_APP_KEY</code>, <code>TIKTOK_APP_SECRET</code>, <code>TIKTOK_AUTHORIZATION_URL</code>, dan <code>TIKTOK_REDIRECT_URI</code> sudah diisi pada Environment Variables Vercel untuk deployment ini, lalu redeploy. Jangan kirim rahasia aplikasi melalui chat.</div>}
+        {selectedShop && <section className="space-y-3 rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><BellRing className="h-5 w-5" /></span><div><h3 className="font-semibold">Notifikasi toko Shopee</h3><p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">Terima pembaruan pesanan, nomor resi, promosi, dan masa berlaku otorisasi di pusat notifikasi KS25. Shopee mengirim pemberitahuan ke alamat callback aplikasi.</p></div></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={pushConfigLoading} onClick={() => void manageShopeePush("get")}>{pushConfigLoading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}Periksa konfigurasi</Button><Button type="button" size="sm" disabled={pushConfigLoading} onClick={() => void manageShopeePush("enable")}>Aktifkan push Shopee</Button></div></div>
+          {pushConfigError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{pushConfigError}</p>}
+          {pushConfig && <div className="rounded-lg bg-muted/40 p-3 text-xs"><p><strong>Callback:</strong> <code className="break-all">{pushConfig.callback_url || "Belum dikonfigurasi"}</code></p><p className="mt-2"><strong>Notifikasi aktif:</strong> {pushConfig.push_config_on_list?.length ? pushConfig.push_config_on_list.map((code) => ({ 3: "status pesanan", 4: "nomor resi", 9: "promosi", 12: "masa berlaku otorisasi" }[code] ?? `kode ${code}`)).join(", ") : "belum ada atau belum dilaporkan"}</p>{pushConfig.live_push_status && <p className="mt-1"><strong>Status push:</strong> {pushConfig.live_push_status}</p>}</div>}
+          <p className="text-xs leading-5 text-muted-foreground">Pemberitahuan menjadi pemicu penyegaran data, bukan salinan detail pesanan. Shopee dapat mengirim ulang atau terlambat; daftar pesanan tetap perlu disegarkan dari API. Pengaturan ini berlaku untuk aplikasi dan lingkungan terpilih.</p>
+        </section>}
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-950"><h3 className="font-semibold">PII Necessity Declaration</h3><p className="mt-1">Deklarasi ini mengatur akses ke data pribadi pembeli seperti nama, nomor telepon, dan alamat. Pada gambar, deklarasi masih OFF sehingga data tersebut tetap disamarkan. Untuk fitur modul saat ini, biarkan OFF selama aplikasi tidak perlu menampilkan atau menyimpan data itu. Mengaktifkannya tidak otomatis membuka data; Shopee tetap mengevaluasi kebutuhan dan izin API.</p></div>
       </section>}
     </main>
   );

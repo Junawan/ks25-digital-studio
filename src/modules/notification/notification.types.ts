@@ -8,6 +8,7 @@ export type NotificationModule =
   | "live-assistant"
   | "packflow"
   | "attendance"
+  | "omnichannel"
   | "system";
 
 export type NotificationType =

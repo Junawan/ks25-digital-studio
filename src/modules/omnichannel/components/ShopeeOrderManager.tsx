@@ -199,8 +199,11 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
       });
       if (!documentOrders.length) throw new Error(parameterPayload?.result?.result_list?.[0]?.fail_message ?? "Shopee belum menyediakan format resi untuk pesanan terpilih.");
       const createResponse = await request("create", documentOrders);
-      const createPayload = await createResponse.json().catch(() => null) as { error?: string; shopeeMessage?: string; result?: { result_list?: Array<{ order_sn?: string; fail_error?: string; fail_message?: string }> } } | null;
-      if (!createResponse.ok) throw new Error(createPayload?.shopeeMessage ?? createPayload?.error ?? "Pembuatan label gagal.");
+      const createPayload = await createResponse.json().catch(() => null) as { error?: string; shopeeMessage?: string; requestId?: string; resultList?: Array<{ order_sn?: string; fail_error?: string; fail_message?: string }>; result?: { result_list?: Array<{ order_sn?: string; fail_error?: string; fail_message?: string }> } } | null;
+      if (!createResponse.ok) {
+        const rowErrors = (createPayload?.resultList ?? []).map((row) => `${row.order_sn ? `${row.order_sn}: ` : ""}${row.fail_message ?? row.fail_error ?? "gagal"}`);
+        throw new Error(rowErrors.length ? `${rowErrors.join("; ")}${createPayload?.requestId ? ` · ID ${createPayload.requestId}` : ""}` : `${createPayload?.shopeeMessage ?? createPayload?.error ?? "Pembuatan label gagal."}${createPayload?.requestId ? ` · ID ${createPayload.requestId}` : ""}`);
+      }
       const createFailures = createPayload?.result?.result_list?.filter((row) => row.fail_error || row.fail_message) ?? [];
       if (createFailures.length === documentOrders.length) {
         throw new Error(createFailures.map((row) => `${row.order_sn ?? "Pesanan"}: ${row.fail_message ?? row.fail_error}`).join("; "));

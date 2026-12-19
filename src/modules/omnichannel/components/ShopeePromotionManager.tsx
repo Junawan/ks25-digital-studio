@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import type { ShopeeEnvironment } from "../shopee/config";
 
 type Discount = { discount_id: number | string; discount_name: string; status?: string; start_time?: number; end_time?: number };
-type ApiPayload = { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string; result?: { discount_list?: Discount[]; more?: boolean; total_count?: number; discount_id?: number | string; error_list?: Array<{ failed_reason?: string }> } };
+type FlashSale = { flash_sale_id: number | string; status?: number; type?: number; start_time?: number; end_time?: number; item_count?: number; enabled_item_count?: number };
+type ApiPayload = { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string; result?: { discount_list?: Discount[]; flash_sale_list?: FlashSale[]; more?: boolean; total_count?: number; discount_id?: number | string; error_list?: Array<{ failed_reason?: string }> } };
 const sellerCenterPromotions = [
   ["Iklan Shopee", "Penjualan & jangkauan"], ["Affiliate Marketing Solution", "Penjualan & jangkauan"], ["Shopee LIVE", "Penjualan & jangkauan"],
   ["Diskon", "Promosi toko"], ["Voucher Toko Saya", "Promosi toko"], ["SPayLater Xtra 0%", "Promosi toko"], ["Flash Sale Toko Saya", "Promosi toko"],
@@ -22,7 +23,9 @@ const localDateTime = (date: Date) => { const offset = date.getTimezoneOffset();
 export default function ShopeePromotionManager({ shopId, environment }: { shopId: string; environment: ShopeeEnvironment }) {
   const { user } = useAuth();
   const [discounts, setDiscounts] = useState<Discount[]>([]);
+  const [flashSales, setFlashSales] = useState<FlashSale[]>([]);
   const [loading, setLoading] = useState(false);
+  const [flashSalesLoading, setFlashSalesLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
@@ -48,7 +51,14 @@ export default function ShopeePromotionManager({ shopId, environment }: { shopId
     catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Promosi gagal dimuat."); }
     finally { setLoading(false); }
   }, [callApi, user]);
-  useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+  const loadFlashSales = useCallback(async () => {
+    if (!user) return;
+    setFlashSalesLoading(true);
+    try { const result = await callApi("flash_list", { type: 0, offset: 0, limit: 50 }); setFlashSales(result.flash_sale_list ?? []); }
+    catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Flash Sale Shopee gagal dimuat."); }
+    finally { setFlashSalesLoading(false); }
+  }, [callApi, user]);
+  useEffect(() => { void Promise.resolve().then(() => { void load(); void loadFlashSales(); }); }, [load, loadFlashSales]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,8 +95,11 @@ export default function ShopeePromotionManager({ shopId, environment }: { shopId
       <div className="flex items-end sm:justify-end"><Button type="submit" disabled={saving || !name.trim() || Boolean(itemId && !promotionPrice)}>{saving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}Buat promosi</Button></div>
     </form>
     {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+    <section className="space-y-3 rounded-xl border p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Flash Sale Toko dari Shopee</h3><p className="mt-1 text-xs text-muted-foreground">Sesi Flash Sale yang benar-benar terdaftar di toko ini, diambil melalui Shopee Open API.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void loadFlashSales()} disabled={flashSalesLoading}><RefreshCw className={`mr-2 h-4 w-4 ${flashSalesLoading ? "animate-spin" : ""}`}/>Muat Flash Sale</Button></div>
+      {flashSalesLoading ? <p className="text-sm text-muted-foreground">Memuat sesi Flash Sale dari Shopee…</p> : flashSales.length ? <div className="space-y-2">{flashSales.map((sale) => <article key={String(sale.flash_sale_id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5"><div><p className="font-medium">Flash Sale · ID {sale.flash_sale_id}</p><p className="text-xs text-muted-foreground">{sale.start_time ? new Date(sale.start_time * 1000).toLocaleString("id-ID") : "Jadwal belum tersedia"}{sale.end_time ? ` – ${new Date(sale.end_time * 1000).toLocaleString("id-ID")}` : ""} · {sale.enabled_item_count ?? 0}/{sale.item_count ?? 0} produk aktif</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{sale.type === 1 ? "Akan datang" : sale.type === 2 ? "Berlangsung" : sale.type === 3 ? "Selesai" : sale.status === 2 ? "Nonaktif" : sale.status === 3 ? "Ditolak Shopee" : "Status tidak tersedia"}</span></article>)}</div> : <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Shopee tidak mengembalikan sesi Flash Sale untuk toko pada mode ini.</p>}
+    </section>
     <div><h3 className="font-semibold">Daftar promosi</h3>{loading ? <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>Memuat promosi…</p> : discounts.length ? <div className="mt-3 space-y-2">{discounts.map((discount) => <article key={String(discount.discount_id)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><p className="font-medium">{discount.discount_name}</p><p className="text-xs text-muted-foreground">ID {discount.discount_id} · {discount.start_time ? new Date(discount.start_time * 1000).toLocaleString("id-ID") : "—"} – {discount.end_time ? new Date(discount.end_time * 1000).toLocaleString("id-ID") : "—"}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{discount.status ?? "Status tidak tersedia"}</span></article>)}</div> : <p className="mt-2 text-sm text-muted-foreground">Belum ada promosi yang dikembalikan oleh Shopee.</p>}</div>
-    <section className="space-y-3 rounded-xl border p-4"><div><h3 className="font-semibold">Fitur promosi Seller Center</h3><p className="mt-1 text-xs text-muted-foreground">Hanya Diskon Toko yang dapat dibuat dari modul ini saat ini. Menu lain dibuka di Seller Center karena belum tersedia melalui cakupan API aplikasi yang terpasang.</p></div><div className="grid gap-2 sm:grid-cols-2">{sellerCenterPromotions.map(([title, group]) => <a key={title} href="https://seller.shopee.co.id/portal/marketing" target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm hover:bg-muted/50"><span><span className="block font-medium">{title}</span><span className="text-xs text-muted-foreground">{group} · Kelola di Seller Center</span></span><ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground"/></a>)}</div></section>
+    <section className="space-y-4 rounded-xl border p-4"><div><h3 className="font-semibold">Promosi lain di Seller Center</h3><p className="mt-1 text-xs text-muted-foreground">Event Shopee dan menu pemasaran berikut ditautkan ke Seller Center. Daftar ini bukan data kampanye aktif; API aplikasi belum memberikan daftar Event atau pendaftaran kampanye.</p></div>{Array.from(new Set(sellerCenterPromotions.map(([, group]) => group))).map((group) => <div key={group} className="space-y-2"><h4 className="text-sm font-semibold">{group}</h4><div className="grid gap-2 sm:grid-cols-2">{sellerCenterPromotions.filter(([, itemGroup]) => itemGroup === group).map(([title]) => <a key={title} href="https://seller.shopee.co.id/portal/marketing" target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm hover:bg-muted/50"><span><span className="block font-medium">{title}</span><span className="text-xs text-muted-foreground">Buka di Seller Center</span></span><ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground"/></a>)}</div></div>)}</section>
     <p className="text-xs text-muted-foreground">Pembuatan promosi diskon adalah perubahan langsung pada toko yang dipilih. Shopee dapat menolak item atau jadwal berdasarkan harga, stok, status produk, dan izin aplikasi.</p>
   </section>;
 }
