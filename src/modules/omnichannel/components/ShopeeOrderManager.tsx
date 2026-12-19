@@ -83,8 +83,7 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
     const sequence = ++loadSequence.current;
     const timeTo = Math.floor(Date.now() / 1000);
     const timeFrom = timeTo - 15 * 24 * 60 * 60;
-    const queryStatuses: string[] = statusFilter === "TO_SHIP"
-      ? fulfillmentFilter === "ALL" ? ["READY_TO_SHIP", "PROCESSED"] : [fulfillmentFilter]
+    const queryStatuses: string[] = statusFilter === "TO_SHIP" ? ["READY_TO_SHIP", "PROCESSED"]
       : statusFilter === "UNPAID" ? ["UNPAID"]
         : statusFilter === "SHIPPED" ? ["SHIPPED", "TO_CONFIRM_RECEIVE"]
           : statusFilter === "COMPLETED" ? ["COMPLETED"]
@@ -140,7 +139,7 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
     } finally {
       if (sequence === loadSequence.current) setLoading(false);
     }
-  }, [environment, fulfillmentFilter, shopId, statusFilter, user]);
+  }, [environment, shopId, statusFilter, user]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
