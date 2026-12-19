@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const OUT = path.resolve("output/pdf/ks25-omnichannel-product-design-review-draft.pdf");
+const OUT = path.resolve("output/pdf/ks25-omnichannel-tiktok-review-design.pdf");
 const W = 595.28;
 const H = 841.89;
 const C = {
@@ -84,24 +84,24 @@ function section(titleText, top) {
 
 function footer(pageNo) {
   line(42, 802, W - 42, 802, C.border, 0.7);
-  text(42, 812, "KS25 Digital Studio | KS25 Omnichannel | Draft for review preparation", 7.5, "F1", C.muted);
+  text(42, 812, "KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design", 7.5, "F1", C.muted);
   text(W - 60, 812, `${pageNo} / 4`, 7.5, "F1", C.muted);
   pages.push(ops.join("\n"));
 }
 
-// Page 1: scope and implementation status.
-startPage("Product design document", "KS25 Omnichannel", "Draf persiapan peninjauan aplikasi TikTok Shop | Target pasar: Indonesia | Versi: 17 Desember 2026");
-rect(42, 123, W - 84, 63, C.paleAmber, [0.94, 0.82, 0.45]);
-text(56, 136, "STATUS IMPLEMENTASI", 8, "F2", [0.55, 0.34, 0.02]);
-paragraph("Integrasi TikTok Shop belum aktif di aplikasi. Dokumen ini menjelaskan rancangan dan tahapan implementasi; dokumen ini bukan bukti bahwa fitur TikTok sudah selesai atau siap digunakan penjual.", 56, 151, 88, 9, 12, C.ink);
+// Page 1: current scope and verified implementation status.
+startPage("Product design and implementation", "KS25 Omnichannel", "Dokumen desain untuk peninjauan TikTok Shop | Target pasar: Indonesia | Status diperbarui: 19 Desember 2026");
+rect(42, 123, W - 84, 63, C.paleTeal, [0.51, 0.82, 0.73]);
+text(56, 136, "STATUS IMPLEMENTASI", 8, "F2", C.teal);
+paragraph("Alur TikTok Shop aktif: penjual menghubungkan toko dari tab Kanal, menyetujui akses di TikTok, lalu kembali ke KS25 otomatis. Workspace menampilkan status toko dan katalog produk aktual dari API.", 56, 151, 88, 9, 12, C.ink);
 
 let y = section("1. Tujuan produk", 207);
 y = paragraph("KS25 Omnichannel dirancang sebagai ruang kerja web bagi penjual untuk menghubungkan toko marketplace yang didukung, membaca katalog, dan mengembangkan pengelolaan operasional secara bertahap. Penjual memilih toko dan memberikan izin melalui alur otorisasi resmi platform. KS25 hanya akan memproses data yang diperlukan untuk fitur yang telah diaktifkan dan disetujui.", 42, y, 91, 9.5, 14, C.muted) + 13;
 
 y = section("2. Cakupan fitur dan status", y);
 const cards = [
-  { x: 42, title: "Ruang kerja dan koneksi", status: "Antarmuka tersedia; TikTok belum terhubung", desc: "Menampilkan kanal, status koneksi, dan titik masuk otorisasi toko." },
-  { x: 222, title: "Katalog produk", status: "Shopee tersedia; TikTok direncanakan", desc: "Membaca daftar produk melalui API dan menampilkan data toko yang dipilih." },
+  { x: 42, title: "Ruang kerja dan koneksi", status: "Otorisasi TikTok aktif", desc: "Tab Kanal memulai izin resmi, kembali ke KS25, dan menampilkan toko beserta status koneksinya." },
+  { x: 222, title: "Katalog produk", status: "Baca katalog TikTok aktif", desc: "Meminta katalog toko yang diotorisasi dan menampilkan produk yang benar-benar dikembalikan API." },
   { x: 402, title: "Operasi lanjutan", status: "Belum tersedia", desc: "Edit lintas kanal, stok, pesanan, promosi, dan chat akan dibuat per tahap." },
 ];
 for (const card of cards) {
@@ -155,15 +155,15 @@ paragraph("KS25 akan menampilkan status per toko dan pesan kegagalan yang dapat 
 footer(2);
 
 // Page 3: seller journeys and product management.
-startPage("Seller journeys", "4. Alur penggunaan utama", "Tahapan berikut adalah rancangan target. Alur TikTok perlu dibangun dan diuji sebelum diserahkan sebagai bukti aplikasi siap.");
+startPage("Seller journeys", "4. Alur penggunaan utama", "Alur TikTok Shop berikut telah diterapkan untuk penjual Indonesia dan dapat direkam dari workspace KS25.");
 y = section("A. Hubungkan toko TikTok Shop", 132);
 const flow = [
   "Pemilik atau anggota yang berwenang masuk ke KS25 dan memilih workspace usaha yang benar.",
-  "Penjual memilih Hubungkan TikTok Shop; KS25 membuat state acak bertanda tangan untuk melindungi alur OAuth.",
-  "Browser diarahkan ke halaman otorisasi TikTok. Penjual memeriksa cakupan akses dan menyetujui atau membatalkan.",
-  "TikTok mengembalikan kode dan state ke callback HTTPS KS25. Server memvalidasi state dan menukar kode menjadi token.",
-  "Server mengambil daftar toko yang diotorisasi; penjual memilih toko yang ingin ditampilkan di workspace.",
-  "KS25 membaca halaman katalog, menyimpan pemetaan toko, dan menampilkan status koneksi serta waktu pembaruan.",
+  "Di tab Kanal, penjual memilih Hubungkan toko TikTok Shop. KS25 memulai otorisasi aman dengan state satu kali.",
+  "Penjual diarahkan ke TikTok Shop, masuk dengan akun seller yang sesuai, memeriksa izin, lalu menyetujui akses.",
+  "TikTok mengembalikan browser ke callback HTTPS KS25. Server memvalidasi state dan menukar kode secara otomatis; penjual tidak perlu menyalin kode.",
+  "KS25 mengambil daftar toko yang memberi izin, lalu menampilkan nama, ID, wilayah, dan status koneksi di workspace.",
+  "Pada tab Produk, penjual memilih toko dan meminta katalog. KS25 menampilkan jumlah produk serta produk/SKU yang dikembalikan API; katalog dapat dimuat ulang atau dipaginasi.",
 ];
 for (let i = 0; i < flow.length; i++) {
   rect(42, y, 25, 25, i < 3 ? C.purple : C.teal);
@@ -174,15 +174,15 @@ for (let i = 0; i < flow.length; i++) {
 y += 4;
 y = section("B. Katalog dan perubahan produk", y);
 rect(42, y, W - 84, 157, C.white, C.border);
-text(56, y + 14, "Tahap 1 - pembacaan", 9.3, "F2", C.teal);
-paragraph("Daftar produk ditarik hanya setelah toko terhubung dan cakupan baca disetujui. Antarmuka menampilkan nama, ID, status, gambar, harga/stok bila dikembalikan API, serta kondisi kosong atau error secara jelas.", 56, y + 33, 79, 8.8, 13, C.muted);
-text(56, y + 83, "Tahap berikutnya - pembaruan terkontrol", 9.3, "F2", C.purple);
-paragraph("Sebelum edit lintas toko diaktifkan, KS25 perlu pemetaan produk dan variasi per kanal, pratinjau perubahan per toko, izin Product Modify, konfirmasi eksplisit penjual, hasil per toko, dan jejak audit. Produk pada kanal yang gagal tidak boleh dilaporkan berhasil.", 56, y + 102, 79, 8.8, 13, C.muted);
+text(56, y + 14, "Tersedia - baca katalog", 9.3, "F2", C.teal);
+paragraph("Produk diminta dari toko yang terhubung dan dipilih dalam mode yang sesuai. Layar menampilkan nama toko, ID, status koneksi, jumlah hasil, nama produk, ID produk, status produk, SKU, harga/stok bila dikembalikan API, serta pesan yang jelas saat hasil kosong atau permintaan gagal.", 56, y + 33, 79, 8.8, 13, C.muted);
+text(56, y + 100, "Belum termasuk dalam versi ini", 9.3, "F2", C.purple);
+paragraph("Versi ini hanya membaca katalog. Edit listing, stok, atau status belum tersedia; fitur tersebut perlu izin tulis dan peninjauan terpisah.", 56, y + 119, 79, 8.8, 13, C.muted);
 y += 178;
 
 rect(42, y, W - 84, 96, C.paleAmber, null);
-text(56, y + 13, "Di luar cakupan versi awal", 9.5, "F2", [0.55, 0.34, 0.02]);
-paragraph("Pembaruan produk ke TikTok, sinkronisasi pesanan, layanan chat, promosi, dan webhook belum dinyatakan tersedia. Fitur tersebut memerlukan implementasi, cakupan API, pengujian, dan review yang sesuai.", 56, y + 33, 83, 8.8, 13, C.ink);
+text(56, y + 13, "Batasan versi", 9.5, "F2", [0.55, 0.34, 0.02]);
+paragraph("Versi ini menghubungkan toko TikTok Shop dan membaca katalog. Pembaruan produk ke TikTok, sinkronisasi pesanan TikTok, chat, dan promosi belum dinyatakan tersedia. Shopee tetap ditampilkan sebagai kanal terpisah.", 56, y + 33, 83, 8.8, 13, C.ink);
 footer(3);
 
 // Page 4: scope, safety and readiness checklist.
@@ -194,8 +194,8 @@ text(cols[0] + 10, tableTop + 9, "Cakupan API", 8.6, "F2", C.white);
 text(cols[1] + 8, tableTop + 9, "Kebutuhan", 8.6, "F2", C.white);
 text(cols[2] + 8, tableTop + 9, "Status rancangan", 8.6, "F2", C.white);
 const rows = [
-  ["Shop Authorized Information", "Menemukan toko yang memberi izin", "Tahap awal"],
-  ["Product Basic", "Membaca katalog produk", "Tahap awal"],
+  ["Shop Authorized Information", "Menemukan toko yang memberi izin", "Digunakan untuk koneksi"],
+  ["Product Basic", "Membaca katalog produk", "Digunakan untuk katalog"],
   ["Product Modify", "Mengedit listing/stok/status", "Belum diminta; perlu review"],
   ["Order Information", "Membaca data pesanan", "Tahap berikutnya"],
   ["Fulfillment / Promotions / Chat", "Operasi tambahan", "Belum ditentukan"],
@@ -218,13 +218,13 @@ y = bullet("Webhook baru diproses setelah endpoint tersedia, tanda tangan diveri
 rect(42, 542, W - 84, 119, C.paleAmber, null);
 text(56, 555, "Sebelum peninjauan aplikasi", 9.5, "F2", [0.55, 0.34, 0.02]);
 const readiness = [
-  "Deploy callback dan implementasikan pertukaran token TikTok.",
-  "Aktifkan cakupan minimal, hubungkan Development Shop, lalu verifikasi toko dan katalog melalui API.",
-  "Rekam alur yang benar-benar berjalan; sertakan error, pagination, refresh token, dan pemutusan izin dalam uji.",
-  "Perbarui dokumen ini dengan tanggal pengujian, gambar nyata, dan batasan versi yang telah diverifikasi.",
+  "Otorisasi dan callback menghubungkan Development Shop tanpa menyalin kode.",
+  "KS25 meminta daftar toko dan katalog melalui TikTok Open API setelah seller memberi izin.",
+  "Rekam toko terhubung, lalu muat katalog dan tampilkan produk aktual dalam satu sesi.",
+  "Unggah dokumen ini dan rekam deployment yang akan dikirim untuk ditinjau.",
 ];
 let ry = 576;
-for (const item of readiness) { ry = bullet(item, 56, ry, 78, 8.2, 11.5) + 2; }
+for (const item of readiness) { ry = bullet(item, 56, ry, 82, 8.2, 10.5) + 1; }
 
 text(42, 682, "Referensi teknis", 9, "F2", C.ink);
 paragraph("TikTok Shop App Review Process: partner.tiktokshop.com/docv2/page/app-review-process", 42, 699, 88, 7.4, 10, C.muted);

@@ -1,0 +1,1752 @@
+%PDF-1.4
+%KS25
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 4895 >>
+stream
+q
+0.380 0.080 0.820 rg
+0 834.89 595.28 7 re f
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8 Tf
+42 806.89 Td
+(PRODUCT DESIGN AND IMPLEMENTATION) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 23 Tf
+42 775.89 Td
+(KS25 Omnichannel) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 755.39 Td
+(Dokumen desain untuk peninjauan TikTok Shop | Target pasar: Indonesia | Status diperbarui:) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 741.39 Td
+(19 Desember 2026) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.8 w
+42 733.89 m 553.28 733.89 l S
+Q
+q
+0.910 0.980 0.960 rg
+42 655.89 511.28 63 re f
+0.510 0.820 0.730 RG
+0.8 w
+42 655.89 511.28 63 re S
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8 Tf
+56 697.89 Td
+(STATUS IMPLEMENTASI) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 9 Tf
+56 681.89 Td
+(Alur TikTok Shop aktif: penjual menghubungkan toko dari tab Kanal, menyetujui akses di) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 9 Tf
+56 669.89 Td
+(TikTok, lalu kembali ke KS25 otomatis. Workspace menampilkan status toko dan katalog) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 9 Tf
+56 657.89 Td
+(produk aktual dari API.) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 13 Tf
+42 621.89 Td
+(1. Tujuan produk) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 603.39 Td
+(KS25 Omnichannel dirancang sebagai ruang kerja web bagi penjual untuk menghubungkan toko) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 589.39 Td
+(marketplace yang didukung, membaca katalog, dan mengembangkan pengelolaan operasional) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 575.39 Td
+(secara bertahap. Penjual memilih toko dan memberikan izin melalui alur otorisasi resmi) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 561.39 Td
+(platform. KS25 hanya akan memproses data yang diperlukan untuk fitur yang telah diaktifkan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 547.39 Td
+(dan disetujui.) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 13 Tf
+42 516.89 Td
+(2. Cakupan fitur dan status) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+42 368.89 151 139 re f
+0.850 0.870 0.910 RG
+0.8 w
+42 368.89 151 139 re S
+Q
+q
+0.380 0.080 0.820 rg
+42 502.89 151 5 re f
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9.3 Tf
+54 481.59 Td
+(Ruang kerja dan koneksi) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 8 Tf
+54 463.89 Td
+(Otorisasi TikTok aktif) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+54 426.69 Td
+(Tab Kanal memulai izin) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+54 414.69 Td
+(resmi, kembali ke KS25, dan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+54 402.69 Td
+(menampilkan toko beserta) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+54 390.69 Td
+(status koneksinya.) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+222 368.89 151 139 re f
+0.850 0.870 0.910 RG
+0.8 w
+222 368.89 151 139 re S
+Q
+q
+0.020 0.580 0.550 rg
+222 502.89 151 5 re f
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9.3 Tf
+234 481.59 Td
+(Katalog produk) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 8 Tf
+234 463.89 Td
+(Baca katalog TikTok) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 8 Tf
+234 452.89 Td
+(aktif) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+234 426.69 Td
+(Meminta katalog toko yang) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+234 414.69 Td
+(diotorisasi dan menampilkan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+234 402.69 Td
+(produk yang benar-benar) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+234 390.69 Td
+(dikembalikan API.) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+402 368.89 151 139 re f
+0.850 0.870 0.910 RG
+0.8 w
+402 368.89 151 139 re S
+Q
+q
+0.380 0.080 0.820 rg
+402 502.89 151 5 re f
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9.3 Tf
+414 481.59 Td
+(Operasi lanjutan) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 8 Tf
+414 463.89 Td
+(Belum tersedia) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+414 426.69 Td
+(Edit lintas kanal, stok,) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+414 414.69 Td
+(pesanan, promosi, dan chat) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+414 402.69 Td
+(akan dibuat per tahap.) Tj
+ET
+Q
+q
+0.960 0.950 0.990 rg
+42 238.89 511.28 112 re f
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 10 Tf
+56 327.89 Td
+(Prinsip rancangan) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.8 Tf
+56 308.09 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+69 308.09 Td
+(Mulai dengan akses baca katalog dan informasi toko yang paling dibutuhkan.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.8 Tf
+56 285.09 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+69 285.09 Td
+(Perubahan pada listing hanya dilakukan setelah fitur, cakupan, dan konfirmasi) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+69 273.09 Td
+(penjual tersedia.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.8 Tf
+56 258.09 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+69 258.09 Td
+(Setiap kanal memiliki status, izin, dan hasil sinkronisasi tersendiri.) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.7 w
+42 39.889999999999986 m 553.28 39.889999999999986 l S
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+42 22.389999999999986 Td
+(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+535.28 22.389999999999986 Td
+(1 / 4) Tj
+ET
+Q
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 4767 >>
+stream
+q
+0.380 0.080 0.820 rg
+0 834.89 595.28 7 re f
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8 Tf
+42 806.89 Td
+(SYSTEM DESIGN) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 23 Tf
+42 775.89 Td
+(3. Arsitektur dan aliran data) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 755.39 Td
+(Komunikasi marketplace dilakukan dari server KS25; browser tidak menyimpan App Secret atau) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 741.39 Td
+(token akses marketplace.) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.8 w
+42 733.89 m 553.28 733.89 l S
+Q
+q
+1.000 1.000 1.000 rg
+42 616.89 128 62 re f
+0.850 0.870 0.910 RG
+0.8 w
+42 616.89 128 62 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9 Tf
+52 656.89 Td
+(Penjual) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+52 636.09 Td
+(Dashboard KS25) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+233 616.89 137 62 re f
+0.850 0.870 0.910 RG
+0.8 w
+233 616.89 137 62 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9 Tf
+243 656.89 Td
+(KS25 Web) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+243 636.09 Td
+(UI + backend API) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+425 616.89 128 62 re f
+0.850 0.870 0.910 RG
+0.8 w
+425 616.89 128 62 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9 Tf
+435 656.89 Td
+(TikTok Shop) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+435 636.09 Td
+(Otorisasi penjual) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+425 469.89 128 62 re f
+0.850 0.870 0.910 RG
+0.8 w
+425 469.89 128 62 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9 Tf
+435 509.89 Td
+(TikTok Open API) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+435 489.09 Td
+(Shop + Product) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+233 469.89 137 62 re f
+0.850 0.870 0.910 RG
+0.8 w
+233 469.89 137 62 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9 Tf
+243 509.89 Td
+(Penyimpanan server) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+243 489.09 Td
+(Token + pemetaan toko) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+42 469.89 128 62 re f
+0.850 0.870 0.910 RG
+0.8 w
+42 469.89 128 62 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9 Tf
+52 509.89 Td
+(Katalog KS25) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+52 489.09 Td
+(Daftar produk terbaca) Tj
+ET
+Q
+q
+0.020 0.580 0.550 RG
+1.5 w
+170 647.89 m 233 647.89 l S
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.2 Tf
+181 657.6899999999999 Td
+(1. Hubungkan) Tj
+ET
+Q
+q
+0.380 0.080 0.820 RG
+1.5 w
+370 647.89 m 425 647.89 l S
+Q
+q
+0.380 0.080 0.820 rg
+BT
+/F1 7.2 Tf
+374 657.6899999999999 Td
+(2. Izin toko) Tj
+ET
+Q
+q
+0.380 0.080 0.820 RG
+1.5 w
+489 616.89 m 489 531.89 l S
+Q
+q
+0.380 0.080 0.820 rg
+BT
+/F1 7.2 Tf
+495 569.6899999999999 Td
+(3. Callback) Tj
+ET
+Q
+q
+0.020 0.580 0.550 RG
+1.5 w
+425 500.89 m 370 500.89 l S
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.2 Tf
+374 510.69 Td
+(4. API) Tj
+ET
+Q
+q
+0.020 0.580 0.550 RG
+1.5 w
+233 500.89 m 170 500.89 l S
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.2 Tf
+175 510.69 Td
+(5. Katalog) Tj
+ET
+Q
+q
+0.380 0.080 0.820 RG
+1.5 w
+106 531.89 m 106 616.89 l S
+Q
+q
+0.380 0.080 0.820 rg
+BT
+/F1 7.2 Tf
+50 570.6899999999999 Td
+(6. Tampilkan) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 13 Tf
+42 421.89 Td
+(Data yang mengalir) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 9 Tf
+42 403.89 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+55 403.89 Td
+(Kode otorisasi bersifat sementara dan ditukar server dengan token sesuai dokumentasi) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+55 390.89 Td
+(TikTok.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 9 Tf
+42 373.89 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+55 373.89 Td
+(Token akses dan refresh ditangani di server dan tidak dikirim ke browser.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 9 Tf
+42 356.89 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+55 356.89 Td
+(Shop cipher dan identitas toko dipakai untuk mengikat permintaan API ke toko yang) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+55 343.89 Td
+(telah memberi izin.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 9 Tf
+42 326.89 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+55 326.89 Td
+(Data produk yang ditampilkan dibatasi pada toko, cakupan, dan izin yang diberikan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+55 313.89 Td
+(penjual.) Tj
+ET
+Q
+q
+0.910 0.980 0.960 rg
+42 181.89 511.28 112 re f
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 10 Tf
+56 269.89 Td
+(Penanganan kegagalan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+56 250.89 Td
+(KS25 akan menampilkan status per toko dan pesan kegagalan yang dapat ditindaklanjuti.) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+56 237.89 Td
+(Permintaan API yang gagal tidak boleh ditampilkan sebagai sinkronisasi berhasil.) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+56 224.89 Td
+(Pembacaan ulang katalog dapat digunakan untuk rekonsiliasi setelah koneksi pulih.) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.7 w
+42 39.889999999999986 m 553.28 39.889999999999986 l S
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+42 22.389999999999986 Td
+(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+535.28 22.389999999999986 Td
+(2 / 4) Tj
+ET
+Q
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 4725 >>
+stream
+q
+0.380 0.080 0.820 rg
+0 834.89 595.28 7 re f
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8 Tf
+42 806.89 Td
+(SELLER JOURNEYS) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 23 Tf
+42 775.89 Td
+(4. Alur penggunaan utama) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 755.39 Td
+(Alur TikTok Shop berikut telah diterapkan untuk penjual Indonesia dan dapat direkam dari) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 741.39 Td
+(workspace KS25.) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.8 w
+42 733.89 m 553.28 733.89 l S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 13 Tf
+42 696.89 Td
+(A. Hubungkan toko TikTok Shop) Tj
+ET
+Q
+q
+0.380 0.080 0.820 rg
+42 662.89 25 25 re f
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 9 Tf
+51 672.89 Td
+(1) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 677.89 Td
+(Pemilik atau anggota yang berwenang masuk ke KS25 dan memilih workspace usaha yang) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 664.89 Td
+(benar.) Tj
+ET
+Q
+q
+0.380 0.080 0.820 rg
+42 624.89 25 25 re f
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 9 Tf
+51 634.89 Td
+(2) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 639.89 Td
+(Di tab Kanal, penjual memilih Hubungkan toko TikTok Shop. KS25 memulai otorisasi) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 626.89 Td
+(aman dengan state satu kali.) Tj
+ET
+Q
+q
+0.380 0.080 0.820 rg
+42 586.89 25 25 re f
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 9 Tf
+51 596.89 Td
+(3) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 601.89 Td
+(Penjual diarahkan ke TikTok Shop, masuk dengan akun seller yang sesuai, memeriksa) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 588.89 Td
+(izin, lalu menyetujui akses.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+42 548.89 25 25 re f
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 9 Tf
+51 558.89 Td
+(4) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 563.89 Td
+(TikTok mengembalikan browser ke callback HTTPS KS25. Server memvalidasi state dan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 550.89 Td
+(menukar kode secara otomatis; penjual tidak perlu menyalin kode.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+42 510.89 25 25 re f
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 9 Tf
+51 520.89 Td
+(5) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 525.89 Td
+(KS25 mengambil daftar toko yang memberi izin, lalu menampilkan nama, ID, wilayah,) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 512.89 Td
+(dan status koneksi di workspace.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+42 472.89 25 25 re f
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 9 Tf
+51 482.89 Td
+(6) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 487.89 Td
+(Pada tab Produk, penjual memilih toko dan meminta katalog. KS25 menampilkan jumlah) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 474.89 Td
+(produk serta produk/SKU yang dikembalikan API; katalog dapat dimuat ulang atau) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9 Tf
+78 461.89 Td
+(dipaginasi.) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 13 Tf
+42 429.89 Td
+(B. Katalog dan perubahan produk) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+42 263.89 511.28 157 re f
+0.850 0.870 0.910 RG
+0.8 w
+42 263.89 511.28 157 re S
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 9.3 Tf
+56 397.59 Td
+(Tersedia - baca katalog) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+56 379.09 Td
+(Produk diminta dari toko yang terhubung dan dipilih dalam mode yang sesuai.) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+56 366.09 Td
+(Layar menampilkan nama toko, ID, status koneksi, jumlah hasil, nama produk, ID) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+56 353.09 Td
+(produk, status produk, SKU, harga/stok bila dikembalikan API, serta pesan yang) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+56 340.09 Td
+(jelas saat hasil kosong atau permintaan gagal.) Tj
+ET
+Q
+q
+0.380 0.080 0.820 rg
+BT
+/F2 9.3 Tf
+56 311.59 Td
+(Belum termasuk dalam versi ini) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+56 293.09 Td
+(Versi ini hanya membaca katalog. Edit listing, stok, atau status belum) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+56 280.09 Td
+(tersedia; fitur tersebut perlu izin tulis dan peninjauan terpisah.) Tj
+ET
+Q
+q
+1.000 0.970 0.880 rg
+42 146.89 511.28 96 re f
+Q
+q
+0.550 0.340 0.020 rg
+BT
+/F2 9.5 Tf
+56 220.39 Td
+(Batasan versi) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 8.8 Tf
+56 201.08999999999997 Td
+(Versi ini menghubungkan toko TikTok Shop dan membaca katalog. Pembaruan produk ke) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 8.8 Tf
+56 188.08999999999997 Td
+(TikTok, sinkronisasi pesanan TikTok, chat, dan promosi belum dinyatakan tersedia.) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 8.8 Tf
+56 175.08999999999997 Td
+(Shopee tetap ditampilkan sebagai kanal terpisah.) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.7 w
+42 39.889999999999986 m 553.28 39.889999999999986 l S
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+42 22.389999999999986 Td
+(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+535.28 22.389999999999986 Td
+(3 / 4) Tj
+ET
+Q
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 6092 >>
+stream
+q
+0.380 0.080 0.820 rg
+0 834.89 595.28 7 re f
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8 Tf
+42 806.89 Td
+(PERMISSIONS AND READINESS) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 23 Tf
+42 775.89 Td
+(5. Izin, keamanan, dan kesiapan review) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 755.39 Td
+(Akses diminta bertahap sesuai fitur yang benar-benar berfungsi; cakupan tambahan diajukan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 9.5 Tf
+42 741.39 Td
+(saat fiturnya siap.) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.8 w
+42 733.89 m 553.28 733.89 l S
+Q
+q
+0.380 0.080 0.820 rg
+42 679.89 511.28 30 re f
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 8.6 Tf
+52 692.29 Td
+(Cakupan API) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 8.6 Tf
+215 692.29 Td
+(Kebutuhan) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+BT
+/F2 8.6 Tf
+355 692.29 Td
+(Status rancangan) Tj
+ET
+Q
+q
+0.960 0.950 0.990 rg
+42 634.89 511.28 45 re f
+0.850 0.870 0.910 RG
+0.4 w
+42 634.89 511.28 45 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 7.8 Tf
+52 664.09 Td
+(Shop Authorized) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 7.8 Tf
+52 654.09 Td
+(Information) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+215 664.09 Td
+(Menemukan toko yang) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+215 654.09 Td
+(memberi izin) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.8 Tf
+355 664.09 Td
+(Digunakan untuk koneksi) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+42 589.89 511.28 45 re f
+0.850 0.870 0.910 RG
+0.4 w
+42 589.89 511.28 45 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 7.8 Tf
+52 619.09 Td
+(Product Basic) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+215 619.09 Td
+(Membaca katalog produk) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.8 Tf
+355 619.09 Td
+(Digunakan untuk katalog) Tj
+ET
+Q
+q
+0.960 0.950 0.990 rg
+42 544.89 511.28 45 re f
+0.850 0.870 0.910 RG
+0.4 w
+42 544.89 511.28 45 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 7.8 Tf
+52 574.09 Td
+(Product Modify) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+215 574.09 Td
+(Mengedit) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+215 564.09 Td
+(listing/stok/status) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.8 Tf
+355 574.09 Td
+(Belum diminta; perlu review) Tj
+ET
+Q
+q
+1.000 1.000 1.000 rg
+42 499.89 511.28 45 re f
+0.850 0.870 0.910 RG
+0.4 w
+42 499.89 511.28 45 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 7.8 Tf
+52 529.09 Td
+(Order Information) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+215 529.09 Td
+(Membaca data pesanan) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.8 Tf
+355 529.09 Td
+(Tahap berikutnya) Tj
+ET
+Q
+q
+0.960 0.950 0.990 rg
+42 454.89 511.28 45 re f
+0.850 0.870 0.910 RG
+0.4 w
+42 454.89 511.28 45 re S
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 7.8 Tf
+52 484.09 Td
+(Fulfillment / Promotions) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F1 7.8 Tf
+52 474.09 Td
+(/ Chat) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.8 Tf
+215 484.09 Td
+(Operasi tambahan) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F1 7.8 Tf
+355 484.09 Td
+(Belum ditentukan) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 13 Tf
+42 421.89 Td
+(Kontrol keamanan) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.8 Tf
+42 404.09 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 404.09 Td
+(App Secret, access token, dan refresh token hanya digunakan oleh layanan server; jangan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 391.59 Td
+(menaruhnya pada kode browser atau NEXT_PUBLIC variables.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.8 Tf
+42 376.09 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 376.09 Td
+(Gunakan HTTPS, validasi state OAuth, batasi akses database berdasarkan workspace, dan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 363.59 Td
+(catat waktu otorisasi.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.8 Tf
+42 348.09 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 348.09 Td
+(Ketika penjual melepas otorisasi, hentikan penggunaan token dan hapus atau nonaktifkan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 335.59 Td
+(kredensial sesuai kebijakan retensi.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.8 Tf
+42 320.09 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 320.09 Td
+(Webhook baru diproses setelah endpoint tersedia, tanda tangan diverifikasi, dan) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.8 Tf
+55 307.59 Td
+(deduplikasi event dibuat.) Tj
+ET
+Q
+q
+1.000 0.970 0.880 rg
+42 180.89 511.28 119 re f
+Q
+q
+0.550 0.340 0.020 rg
+BT
+/F2 9.5 Tf
+56 277.39 Td
+(Sebelum peninjauan aplikasi) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.2 Tf
+56 257.69 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+69 257.69 Td
+(Otorisasi dan callback menghubungkan Development Shop tanpa menyalin kode.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.2 Tf
+56 246.19 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+69 246.19 Td
+(KS25 meminta daftar toko dan katalog melalui TikTok Open API setelah seller) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+69 235.69 Td
+(memberi izin.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.2 Tf
+56 224.19 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+69 224.19 Td
+(Rekam toko terhubung, lalu muat katalog dan tampilkan produk aktual dalam satu) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+69 213.69 Td
+(sesi.) Tj
+ET
+Q
+q
+0.020 0.580 0.550 rg
+BT
+/F2 8.2 Tf
+56 202.19 Td
+(-) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 8.2 Tf
+69 202.19 Td
+(Unggah dokumen ini dan rekam deployment yang akan dikirim untuk ditinjau.) Tj
+ET
+Q
+q
+0.090 0.120 0.220 rg
+BT
+/F2 9 Tf
+42 150.89 Td
+(Referensi teknis) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.4 Tf
+42 135.48999999999998 Td
+(TikTok Shop App Review Process: partner.tiktokshop.com/docv2/page/app-review-process) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.4 Tf
+42 123.48999999999998 Td
+(TikTok Shop Access Scopes: partner.tiktokshop.com/docv2/page/64f19916cb677b0286e76d9d) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.4 Tf
+42 111.48999999999998 Td
+(TikTok Shop Authorization Overview:) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.4 Tf
+42 101.48999999999998 Td
+(partner.tiktokshop.com/docv2/page/authorization-overview-202407) Tj
+ET
+Q
+q
+0.850 0.870 0.910 RG
+0.7 w
+42 39.889999999999986 m 553.28 39.889999999999986 l S
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+42 22.389999999999986 Td
+(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+ET
+Q
+q
+0.310 0.360 0.450 rg
+BT
+/F1 7.5 Tf
+535.28 22.389999999999986 Td
+(4 / 4) Tj
+ET
+Q
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000141 00000 n 
+0000000238 00000 n 
+0000000340 00000 n 
+0000005287 00000 n 
+0000005429 00000 n 
+0000010248 00000 n 
+0000010390 00000 n 
+0000015167 00000 n 
+0000015310 00000 n 
+0000021455 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R >>
+startxref
+21599
+%%EOF

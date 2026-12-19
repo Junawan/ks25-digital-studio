@@ -13,7 +13,11 @@ interface TikTokShopSummary {
   sellerType: string;
 }
 
-export default function TikTokShopConnectionSummary({ configured, environment }: { configured: boolean; environment: ShopeeEnvironment }) {
+export default function TikTokShopConnectionSummary({ configured, environment, onShopCountChange }: {
+  configured: boolean;
+  environment: ShopeeEnvironment;
+  onShopCountChange?: (count: number | null) => void;
+}) {
   const { user } = useAuth();
   const [shops, setShops] = useState<TikTokShopSummary[]>([]);
   const [warning, setWarning] = useState("");
@@ -25,9 +29,17 @@ export default function TikTokShopConnectionSummary({ configured, environment }:
   });
 
   const refresh = useCallback(async () => {
-    if (!configured || !user) return;
+    if (!configured) {
+      onShopCountChange?.(0);
+      return;
+    }
+    if (!user) {
+      onShopCountChange?.(null);
+      return;
+    }
     setLoading(true);
     setError("");
+    onShopCountChange?.(null);
     try {
       const response = await fetch("/api/omnichannel/tiktok/shops", {
         headers: { Authorization: `Bearer ${await user.getIdToken()}` },
@@ -39,14 +51,20 @@ export default function TikTokShopConnectionSummary({ configured, environment }:
         error?: string;
       } | null;
       if (!response.ok) throw new Error(result?.error ?? "Daftar toko TikTok gagal dimuat.");
-      setShops(Array.isArray(result?.shops) ? result.shops : []);
+      const loadedShops = Array.isArray(result?.shops) ? result.shops : [];
+      setShops(loadedShops);
+      onShopCountChange?.(loadedShops.filter((shop) => {
+        const isSandbox = /^SANDBOX(?:_|$)/i.test(shop.name);
+        return environment === "sandbox" ? isSandbox : !isSandbox;
+      }).length);
       setWarning(result?.warning ?? "");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Daftar toko TikTok gagal dimuat.");
+      onShopCountChange?.(null);
     } finally {
       setLoading(false);
     }
-  }, [configured, user]);
+  }, [configured, environment, onShopCountChange, user]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 

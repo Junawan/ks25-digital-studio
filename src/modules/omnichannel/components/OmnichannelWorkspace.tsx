@@ -27,6 +27,7 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
   const [selectedEnvironment, setSelectedEnvironment] = useState<ShopeeEnvironment>(environmentAvailable.live ? "live" : "sandbox");
   const [selectedShopId, setSelectedShopId] = useState("");
   const [productChannel, setProductChannel] = useState<"shopee" | "tiktok">("shopee");
+  const [tiktokShopCount, setTiktokShopCount] = useState<number | null>(null);
   const { shops, loading, error, reload } = useShopeeConnectedShops();
   const environmentShops = shops.filter((shop) => shop.environment === selectedEnvironment);
   const selectedShop = environmentShops.find((shop) => shop.shopId === selectedShopId) ?? environmentShops[0];
@@ -72,7 +73,7 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
 
       {activeTab === "overview" && <section className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Toko Shopee · {environmentLabel}</p><p className="mt-2 text-3xl font-bold">{loading ? "—" : environmentShops.length}</p><p className="mt-1 text-xs text-muted-foreground">Pada mode yang dipilih</p></article>
+          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Total toko terhubung · {environmentLabel}</p><p className="mt-2 text-3xl font-bold">{loading || tiktokShopCount === null ? "—" : environmentShops.length + tiktokShopCount}</p><p className="mt-1 text-xs text-muted-foreground">Shopee {loading ? "—" : environmentShops.length} · TikTok {tiktokShopCount === null ? "memuat" : tiktokShopCount}</p></article>
           <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Katalog</p><p className="mt-2 text-lg font-semibold">Baca langsung dari marketplace</p><p className="mt-1 text-xs text-muted-foreground">Pilih Shopee atau TikTok Shop di tab Produk.</p></article>
         </div>
         <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
@@ -88,7 +89,7 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
         </div>
         <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
           <div className="mb-3"><h2 className="font-semibold">Toko TikTok Shop</h2><p className="mt-1 text-sm text-muted-foreground">Status otorisasi toko TikTok untuk ruang kerja ini.</p></div>
-          <TikTokShopConnectionSummary configured={tiktokConfigured} environment={selectedEnvironment} />
+          <TikTokShopConnectionSummary configured={tiktokConfigured} environment={selectedEnvironment} onShopCountChange={setTiktokShopCount} />
         </div>
       </section>}
 
