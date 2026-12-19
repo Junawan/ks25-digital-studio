@@ -5,7 +5,7 @@ import { verifyFirebaseIdToken } from "@/core/firebase/verifyIdToken";
 import { getShopeeEnvironmentConfig, getShopeeShopTokenDocumentId, type ShopeeEnvironment } from "@/modules/omnichannel/shopee/config";
 
 export const runtime = "nodejs";
-type ShippingOrder = { orderSn: string; packageNumber?: string; trackingNumber?: string; documentType?: string };
+type ShippingOrder = { orderSn: string; packageNumber?: string; trackingNumber?: string; documentType?: string; status?: string };
 type ShopToken = { companyId: string; shopId: number; environment?: ShopeeEnvironment; accessToken: string; refreshToken: string; accessTokenExpiresAt?: Timestamp };
 type FailedDocument = { order_sn?: string; fail_error?: string; fail_message?: string; package_number?: string };
 type ShopeeError = Error & { shopeeError?: string; shopeeMessage?: string; requestId?: string; resultList?: FailedDocument[] };
@@ -15,6 +15,7 @@ const paths = {
   result: "/api/v2/logistics/get_shipping_document_result",
   download: "/api/v2/logistics/download_shipping_document",
 } as const;
+const TRACKING_NUMBER_PATH = "/api/v2/logistics/get_tracking_number";
 function sign(partnerId: string, path: string, timestamp: number, key: string, accessToken: string, shopId: string) {
   return createHmac("sha256", key).update(`${partnerId}${path}${timestamp}${accessToken}${shopId}`).digest("hex");
 }
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
   if (orders.length < 1 || orders.length > 50 || orders.some((order) => !order || typeof order.orderSn !== "string" || !order.orderSn || order.orderSn.length > 64
     || (order.packageNumber !== undefined && (typeof order.packageNumber !== "string" || order.packageNumber.length > 100))
     || (order.trackingNumber !== undefined && (typeof order.trackingNumber !== "string" || order.trackingNumber.length > 100))
+    || (order.status !== undefined && !["READY_TO_SHIP", "PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE"].includes(order.status))
     || (order.documentType !== undefined && !["NORMAL_AIR_WAYBILL", "THERMAL_AIR_WAYBILL", "NORMAL_JOB_AIR_WAYBILL", "THERMAL_JOB_AIR_WAYBILL", "THERMAL_UNPACKAGED_LABEL"].includes(order.documentType)))) {
     return Response.json({ error: "invalid_shipping_document_orders" }, { status: 400 });
   }
@@ -91,11 +93,53 @@ export async function POST(request: Request) {
       }
       return result;
     }
+    async function getTrackingNumber(order: ShippingOrder) {
+      const timestamp = Math.floor(Date.now() / 1000);
+      const url = new URL(TRACKING_NUMBER_PATH, apiConfig.apiHost);
+      url.searchParams.set("partner_id", apiConfig.partnerId); url.searchParams.set("timestamp", String(timestamp));
+      url.searchParams.set("access_token", token.accessToken); url.searchParams.set("shop_id", String(shopId));
+      url.searchParams.set("sign", sign(apiConfig.partnerId, TRACKING_NUMBER_PATH, timestamp, apiConfig.partnerKey, token.accessToken, String(shopId)));
+      url.searchParams.set("order_sn", order.orderSn);
+      if (order.packageNumber) url.searchParams.set("package_number", order.packageNumber);
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      const result = await response.json().catch(() => null) as { error?: string; message?: string; request_id?: string; response?: { tracking_number?: string } } | null;
+      if (!response.ok || !result || result.error) {
+        const error = new Error("shopee_api_error") as ShopeeError;
+        error.shopeeError = result?.error; error.shopeeMessage = result?.message?.slice(0, 220); error.requestId = result?.request_id;
+        throw error;
+      }
+      return result.response?.tracking_number?.trim() ?? "";
+    }
+    async function performAction() {
+      if (action !== "create") {
+        const orderList = orders.map((order) => ({ order_sn: order.orderSn,
+          ...(order.packageNumber ? { package_number: order.packageNumber } : {}),
+          ...(order.documentType ? { shipping_document_type: order.documentType } : {}),
+        }));
+        return call(paths[action], { order_list: orderList }, action === "download");
+      }
+      const orderList = await Promise.all(orders.map(async (order) => {
+        const row = { order_sn: order.orderSn,
+          ...(order.packageNumber ? { package_number: order.packageNumber } : {}),
+          ...(order.documentType ? { shipping_document_type: order.documentType } : {}),
+        };
+        if (["PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE"].includes(order.status ?? "")) {
+          const trackingNumber = await getTrackingNumber(order);
+          if (!trackingNumber) {
+            const error = new Error("shopee_api_error") as ShopeeError;
+            error.shopeeError = "tracking_number_unavailable";
+            error.shopeeMessage = `Shopee belum mengembalikan nomor resi untuk pesanan ${order.orderSn}. Periksa pengaturan pengiriman di Seller Center lalu coba lagi.`;
+            throw error;
+          }
+          return { ...row, tracking_number: trackingNumber };
+        }
+        return row;
+      }));
+      return call(paths.create, { order_list: orderList });
+    }
     if (token.accessTokenExpiresAt?.toMillis && token.accessTokenExpiresAt.toMillis() < Date.now() + 90000) await refresh();
-    const apiOrders = orders.map((order) => ({ order_sn: order.orderSn, ...(order.packageNumber ? { package_number: order.packageNumber } : {}),
-      ...(order.trackingNumber ? { tracking_number: order.trackingNumber } : {}), ...(order.documentType ? { shipping_document_type: order.documentType } : {}) }));
     try {
-      const result = await call(paths[action], { order_list: apiOrders }, action === "download");
+      const result = await performAction();
       if (action === "download") {
         const file = result as { bytes: ArrayBuffer; contentType: string };
         return new Response(file.bytes, { headers: { "Content-Type": file.contentType, "Content-Disposition": "attachment; filename=shopee-airway-bill.pdf", "Cache-Control": "no-store" } });
@@ -106,7 +150,7 @@ export async function POST(request: Request) {
       const isAuth = ["invalid_access_token", "invalid_acceess_token", "error_auth"].includes(String(apiError.shopeeError ?? "").toLowerCase());
       if (isAuth) {
         await refresh();
-        const result = await call(paths[action], { order_list: apiOrders }, action === "download");
+        const result = await performAction();
         if (action === "download") {
           const file = result as { bytes: ArrayBuffer; contentType: string };
           return new Response(file.bytes, { headers: { "Content-Type": file.contentType, "Content-Disposition": "attachment; filename=shopee-airway-bill.pdf", "Cache-Control": "no-store" } });
