@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, BellRing, CircleHelp, LayoutDashboard, LoaderCircle, Package, Percent, ShoppingBag, Store, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import GuidanceBubble from "@/shared/components/GuidanceBubble";
 import { useAuth } from "@/core/providers/AuthProvider";
 import type { ShopeeEnvironment } from "../shopee/config";
 import { useShopeeConnectedShops } from "../hooks/useShopeeConnectedShops";
@@ -83,10 +84,7 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
       <nav aria-label="Navigasi Omnichannel" className="flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5 shadow-sm">
         {tabs.map(({ id, label, icon: Icon }) => (
           <span key={id} className="relative inline-flex shrink-0">
-            {id === "channels" && activeTab !== "channels" && <span role="note" className="absolute bottom-full right-0 z-20 mb-3 w-max max-w-[220px] rounded-xl bg-violet-700 px-3.5 py-2.5 text-center text-xs font-semibold leading-5 text-white shadow-lg ring-1 ring-white/20">
-              Hubungkan toko kamu di sini
-              <span aria-hidden="true" className="absolute -bottom-1.5 right-5 h-3 w-3 rotate-45 rounded-[2px] bg-violet-700" />
-            </span>}
+            {id === "channels" && activeTab !== "channels" && <GuidanceBubble storageKey="ks25-hint-omnichannel-channels-closed" text="Hubungkan toko kamu di sini" />}
             <button type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)}
               className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${activeTab === id ? "bg-violet-100 text-violet-800" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
               <Icon className="h-4 w-4" />{label}

@@ -20,6 +20,7 @@ import NotificationBell from "@/modules/notification/components/NotificationBell
 import NotificationDrawer
 from "@/modules/notification/components/NotificationDrawer";
 import AccountMenu from "@/modules/account/components/AccountMenu";
+import GuidanceBubble from "@/shared/components/GuidanceBubble";
 
 
 interface Props {
@@ -97,22 +98,18 @@ export default function MobileHeader({
   }
 />
 
-            <Button
-              size="icon"
-              variant="ghost"
-              className="rounded-full"
-              onClick={() =>
-                setAccountOpen(true)
-              }
-            >
-              <UserCircle2
-                className="
-                h-8
-                w-8
-                text-violet-400
-                "
-              />
-            </Button>
+            <div className="relative">
+              <GuidanceBubble storageKey="ks25-hint-auto-data-export-closed" text="Atur unduh data otomatis di sini" />
+              <Button
+                size="icon"
+                variant="ghost"
+                className="rounded-full"
+                onClick={() => setAccountOpen(true)}
+                aria-label="Buka profil dan pengaturan akun"
+              >
+                <UserCircle2 className="h-8 w-8 text-violet-400" />
+              </Button>
+            </div>
 
           </div>
 

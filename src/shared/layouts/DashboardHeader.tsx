@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import NotificationBell from "@/modules/notification/components/NotificationBell";
 import NotificationDrawer from "@/modules/notification/components/NotificationDrawer";
 import { UserCircle2 } from "lucide-react";
+import GuidanceBubble from "@/shared/components/GuidanceBubble";
 
 
 import AccountMenu from "@/modules/account/components/AccountMenu";
@@ -46,19 +47,17 @@ export default function DashboardHeader() {
             }
           />
 
-          <Button
-  size="icon"
-  variant="ghost"
-  onClick={() =>
-    setAccountOpen(true)
-  }
->
-
-  <UserCircle2
-    className="h-7 w-7 text-foreground"
-  />
-
-</Button>
+          <div className="relative">
+            <GuidanceBubble storageKey="ks25-hint-auto-data-export-closed" text="Atur unduh data otomatis di sini" />
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => setAccountOpen(true)}
+              aria-label="Buka profil dan pengaturan akun"
+            >
+              <UserCircle2 className="h-7 w-7 text-foreground" />
+            </Button>
+          </div>
 
           <Button
             variant="outline"

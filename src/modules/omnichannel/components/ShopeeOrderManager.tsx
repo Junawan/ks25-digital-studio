@@ -68,6 +68,8 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
   const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>("TO_SHIP");
   const [fulfillmentFilter, setFulfillmentFilter] = useState<"ALL" | "READY_TO_SHIP" | "PROCESSED">("ALL");
   const [loadedStatuses, setLoadedStatuses] = useState<string[]>([]);
+  const [massLabelMode, setMassLabelMode] = useState(false);
+  const [courierFilter, setCourierFilter] = useState("ALL");
   const [shipmentTypeFilter, setShipmentTypeFilter] = useState<ShipmentType>("ALL");
   const [search, setSearch] = useState("");
   const [more, setMore] = useState(false);
@@ -76,6 +78,7 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
   const [cancelReason, setCancelReason] = useState("OUT_OF_STOCK");
   const [batching, setBatching] = useState(false);
   const [printingLabels, setPrintingLabels] = useState(false);
+  const [printingOrderSn, setPrintingOrderSn] = useState("");
   const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
@@ -154,26 +157,49 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
     return order.status === filter;
   }
 
+  const fulfillmentOrders = orders.filter((order) => statusFilter !== "TO_SHIP" || fulfillmentFilter === "ALL" || order.status === fulfillmentFilter);
+  const courierOptions = Array.from(new Set(fulfillmentOrders.map((order) => order.shippingCarrier.trim() || "Kurir belum tersedia")));
   const visibleOrders = orders.filter((order) => {
     const query = search.trim().toLowerCase();
     const matchesQuery = !query || order.orderSn.toLowerCase().includes(query)
       || order.items.some((item) => item.name.toLowerCase().includes(query) || item.sku.toLowerCase().includes(query));
     const matchesShipment = shipmentTypeFilter === "ALL" || shipmentType(order) === shipmentTypeFilter;
     const matchesFulfillment = statusFilter !== "TO_SHIP" || fulfillmentFilter === "ALL" || order.status === fulfillmentFilter;
-    return matchesQuery && matchesShipment && matchesStatus(order, statusFilter) && matchesFulfillment;
+    const orderCourier = order.shippingCarrier.trim() || "Kurir belum tersedia";
+    const matchesCourier = !massLabelMode || courierFilter === "ALL" || orderCourier === courierFilter;
+    return matchesQuery && matchesShipment && matchesStatus(order, statusFilter) && matchesFulfillment && matchesCourier;
   });
   const cancellableOrders = visibleOrders.filter((order) => order.status === "UNPAID" || order.status === "READY_TO_SHIP");
   const countByShipment = (filter: ShipmentType) => orders.filter((order) => filter === "ALL" || shipmentType(order) === filter).length;
   const statusesForFilter = (filter: OrderStatusFilter) => filter === "TO_SHIP" ? ["READY_TO_SHIP", "PROCESSED"] : filter === "UNPAID" ? ["UNPAID"] : filter === "SHIPPED" ? ["SHIPPED", "TO_CONFIRM_RECEIVE"] : filter === "COMPLETED" ? ["COMPLETED"] : filter === "RETURNS" ? ["IN_CANCEL", "CANCELLED", "TO_RETURN"] : ["UNPAID", "READY_TO_SHIP", "PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED", "IN_CANCEL", "CANCELLED", "TO_RETURN", "INVOICE_PENDING"];
   const countByStatus = (filter: OrderStatusFilter) => statusesForFilter(filter).every((status) => loadedStatuses.includes(status)) ? orders.filter((order) => matchesStatus(order, filter)).length : null;
 
-  async function printSelectedLabels() {
-    if (!user || !selectedLabelOrderSns.length || printingLabels) return;
-    const selected = orders.filter((order) => selectedLabelOrderSns.includes(order.orderSn));
+  function toggleLabelSelection(order: ShopeeOrder, checked: boolean) {
+    if (checked) {
+      const selectedOrders = orders.filter((candidate) => selectedLabelOrderSns.includes(candidate.orderSn));
+      const selectedCourier = selectedOrders[0]?.shippingCarrier.trim() || "Kurir belum tersedia";
+      const orderCourier = order.shippingCarrier.trim() || "Kurir belum tersedia";
+      if (selectedOrders.length && selectedCourier !== orderCourier) {
+        toast.error(`Proses massal harus memakai satu kurir. Selesaikan atau batalkan pilihan ${selectedCourier} terlebih dahulu.`);
+        return;
+      }
+      setSelectedLabelOrderSns((current) => current.includes(order.orderSn) ? current : [...current, order.orderSn].slice(0, 50));
+    } else {
+      setSelectedLabelOrderSns((current) => current.filter((orderSn) => orderSn !== order.orderSn));
+    }
+  }
+
+  async function printSelectedLabels(orderSn?: string) {
+    if (!user || printingLabels || printingOrderSn) return;
+    const selected = orderSn
+      ? orders.filter((order) => order.orderSn === orderSn)
+      : orders.filter((order) => selectedLabelOrderSns.includes(order.orderSn));
+    if (!selected.length) return;
     if (!window.confirm(`Minta label/resi Shopee untuk ${selected.length} pesanan? Shopee hanya dapat membuat label jika pesanan dan layanan kirim memenuhi syarat.`)) return;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.matchMedia("(max-width: 767px)").matches;
     const previewTab = isMobile ? null : window.open("about:blank", "_blank");
-    setPrintingLabels(true);
+    if (orderSn) setPrintingOrderSn(orderSn);
+    else setPrintingLabels(true);
     try {
       const request = async (action: string, rows: Array<{ orderSn: string; packageNumber?: string; trackingNumber?: string; documentType?: string; status?: string }>) => fetch("/api/omnichannel/shopee/orders/shipping-documents", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
@@ -218,24 +244,40 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
       }
       const readyOrderSns = new Set(statuses.filter((row) => row.status === "READY").map((row) => row.order_sn).filter((orderSn): orderSn is string => Boolean(orderSn)));
       const ordersToDownload = readyOrderSns.size ? documentOrders.filter((order) => readyOrderSns.has(order.orderSn)) : documentOrders;
-      const downloadResponse = await request("download", ordersToDownload);
-      if (!downloadResponse.ok) {
-        const failure = await downloadResponse.json().catch(() => null) as { shopeeMessage?: string; error?: string } | null;
-        throw new Error(failure?.shopeeMessage ?? failure?.error ?? "File label gagal diunduh.");
+      const downloaded: Array<{ orderSn: string; url: string }> = [];
+      const downloadFailures: string[] = [];
+      for (const order of ordersToDownload) {
+        const downloadResponse = await request("download", [order]);
+        const contentType = downloadResponse.headers.get("content-type") ?? "";
+        if (!downloadResponse.ok || contentType.includes("application/json")) {
+          const failure = await downloadResponse.json().catch(() => null) as { shopeeMessage?: string; error?: string } | null;
+          downloadFailures.push(`${order.orderSn}: ${failure?.shopeeMessage ?? failure?.error ?? "Unduhan resi gagal"}`);
+          continue;
+        }
+        const blob = await downloadResponse.blob();
+        downloaded.push({ orderSn: order.orderSn, url: URL.createObjectURL(blob) });
       }
-      const blob = await downloadResponse.blob();
-      const extension = (downloadResponse.headers.get("content-type") ?? "").includes("html") ? "html" : "pdf";
-      const url = URL.createObjectURL(blob);
+      if (!downloaded.length) throw new Error(downloadFailures.join("; ") || "File label gagal diunduh.");
       if (previewTab) {
-        previewTab.location.href = url;
-        window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+        if (downloaded.length === 1) {
+          previewTab.location.href = downloaded[0].url;
+        } else {
+          const htmlEscape = (value: string) => value.replace(/[&<>\"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[character] ?? character);
+          const sections = downloaded.map(({ orderSn: labelOrderSn, url }) => `<section><h2>Pesanan ${htmlEscape(labelOrderSn)}</h2><p><a href="${url}" target="_blank" rel="noopener">Buka resi di tab baru</a></p><iframe src="${url}" title="Resi ${htmlEscape(labelOrderSn)}"></iframe></section>`).join("");
+          const viewer = new Blob([`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resi Shopee</title><style>body{font:16px Arial,sans-serif;margin:24px;color:#222}section{margin:0 0 28px;padding:16px;border:1px solid #ddd;border-radius:12px}iframe{width:100%;height:78vh;border:0}a{color:#087e76}</style><h1>Resi Shopee (${downloaded.length} pesanan)</h1><p>Gunakan tombol cetak atau unduh pada penampil PDF untuk tiap resi.</p>${sections}</html>`], { type: "text/html" });
+          previewTab.location.href = URL.createObjectURL(viewer);
+        }
+        window.setTimeout(() => downloaded.forEach(({ url }) => URL.revokeObjectURL(url)), 10 * 60 * 1000);
       } else {
-        const anchor = document.createElement("a"); anchor.href = url; anchor.download = `shopee-resi-${Date.now()}.${extension}`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        downloaded.forEach(({ orderSn: labelOrderSn, url }) => {
+          const anchor = document.createElement("a"); anchor.href = url; anchor.download = `shopee-resi-${labelOrderSn}.pdf`; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        });
       }
-      toast.success(`${previewTab ? "Pratinjau resi dibuka di tab baru" : "Label berhasil diunduh"} untuk ${readyCount} pesanan${parameterFailures.length || failedStatuses.length ? `; ${parameterFailures.length + failedStatuses.length} pesanan tidak dapat dicetak` : ""}.`);
+      toast.success(`${previewTab ? "Pratinjau resi dibuka di tab baru" : "Label berhasil diunduh"} untuk ${downloaded.length} pesanan${downloadFailures.length || parameterFailures.length || failedStatuses.length ? `; ${downloadFailures.length + parameterFailures.length + failedStatuses.length} pesanan gagal: ${[...downloadFailures, ...parameterFailures.map((row) => row.fail_message ?? "Format resi tidak tersedia"), ...failedStatuses.map((row) => row.fail_message ?? "Pembuatan resi gagal")].join("; ")}` : ""}.`);
       setSelectedLabelOrderSns([]);
     } catch (labelError) { previewTab?.close(); toast.error(labelError instanceof Error ? labelError.message : "Label gagal dibuat."); }
-    finally { setPrintingLabels(false); }
+    finally { if (orderSn) setPrintingOrderSn(""); else setPrintingLabels(false); }
   }
 
   async function cancelSelectedOrders() {
@@ -275,8 +317,11 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
 
     {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>}
     {loading && <div className="flex items-center gap-2 rounded-xl border border-dashed p-5 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Memuat pesanan dari Shopee…</div>}
-    {!loading && <div className="space-y-3"><div className="flex flex-wrap gap-2" role="group" aria-label="Filter status pesanan">{statusOptions.map(({ value, label }) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => { setStatusFilter(value); setFulfillmentFilter("ALL"); }} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${statusFilter === value ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>{label} <span className="ml-1 font-semibold">{countByStatus(value) ?? "—"}</span></button>)}</div>
-      {statusFilter === "TO_SHIP" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status pengiriman"><span className="mr-1 text-xs text-muted-foreground">Status pesanan</span>{([ ["ALL", "Semua"], ["READY_TO_SHIP", "Perlu diproses"], ["PROCESSED", "Telah diproses"] ] as Array<[typeof fulfillmentFilter, string]>).map(([value, label]) => <button key={value} type="button" aria-pressed={fulfillmentFilter === value} onClick={() => setFulfillmentFilter(value)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${fulfillmentFilter === value ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>{label} <span className="ml-1 font-semibold">{value === "ALL" ? orders.length : orders.filter((order) => order.status === value).length}</span></button>)}</div>}
+    {!loading && <div className="space-y-3"><div className="flex flex-wrap gap-2" role="group" aria-label="Filter status pesanan">{statusOptions.map(({ value, label }) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => { setStatusFilter(value); setFulfillmentFilter("ALL"); setCourierFilter("ALL"); setSelectedLabelOrderSns([]); }} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${statusFilter === value ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>{label} <span className="ml-1 font-semibold">{countByStatus(value) ?? "—"}</span></button>)}</div>
+      {statusFilter === "TO_SHIP" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status pengiriman"><span className="mr-1 text-xs text-muted-foreground">Status pesanan</span>{([ ["ALL", "Semua"], ["READY_TO_SHIP", "Perlu diproses"], ["PROCESSED", "Telah diproses"] ] as Array<[typeof fulfillmentFilter, string]>).map(([value, label]) => <button key={value} type="button" aria-pressed={fulfillmentFilter === value} onClick={() => { setFulfillmentFilter(value); setCourierFilter("ALL"); setSelectedLabelOrderSns([]); }} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${fulfillmentFilter === value ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>{label} <span className="ml-1 font-semibold">{value === "ALL" ? orders.length : orders.filter((order) => order.status === value).length}</span></button>)}</div>}
+      {statusFilter === "TO_SHIP" && <div className="rounded-xl border bg-muted/20 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Proses / cetak resi massal</p><p className="text-xs text-muted-foreground">Pilih satu kurir agar paket dapat diproses bersama.</p></div><Button type="button" size="sm" variant={massLabelMode ? "default" : "outline"} onClick={() => { setMassLabelMode((current) => !current); setCourierFilter("ALL"); setSelectedLabelOrderSns([]); }}>{massLabelMode ? "Tutup pilihan kurir" : "Pilih kurir untuk cetak massal"}</Button></div>
+        {massLabelMode && <><div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter kurir pengiriman"><button type="button" aria-pressed={courierFilter === "ALL"} onClick={() => { setCourierFilter("ALL"); setSelectedLabelOrderSns([]); }} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${courierFilter === "ALL" ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>Semua kurir <span className="ml-1 font-semibold">{fulfillmentOrders.length}</span></button>{courierOptions.map((courier) => <button key={courier} type="button" aria-pressed={courierFilter === courier} onClick={() => { setCourierFilter(courier); setSelectedLabelOrderSns([]); }} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${courierFilter === courier ? "border-orange-500 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted"}`}>{courier} <span className="ml-1 font-semibold">{fulfillmentOrders.filter((order) => (order.shippingCarrier.trim() || "Kurir belum tersedia") === courier).length}</span></button>)}</div>{courierFilter !== "ALL" && <Button type="button" size="sm" variant="outline" className="mt-3" onClick={() => { const eligible = visibleOrders.filter((order) => ["READY_TO_SHIP", "PROCESSED", "SHIPPED"].includes(order.status)); setSelectedLabelOrderSns(eligible.slice(0, 50).map((order) => order.orderSn)); if (eligible.length > 50) toast.info("Maksimal 50 resi dipilih. Proses sisanya dalam kelompok berikutnya."); }} disabled={!fulfillmentOrders.length}>Pilih semua {courierFilter} untuk resi</Button>}</>}
+      </div>}
       <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-xs text-muted-foreground">Cari pesanan yang dimuat<span className="relative block"><Search className="absolute left-3 top-3 h-4 w-4" /><input className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm text-foreground" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nomor pesanan, nama, SKU" /></span></label></div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter tipe pesanan">{([
       ["ALL", "Semua"], ["REGULAR", "Reguler"], ["INSTANT", "Instant"], ["EXPRESS", "Pengiriman kilat"], ["OTHER", "Lainnya"],
@@ -288,12 +333,12 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
       </div>
     </div></div>}
     {selectedOrderSns.length > 20 && <p role="alert" className="text-xs text-red-700">Pilih maksimal 20 pesanan per proses.</p>}
-    {selectedLabelOrderSns.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50 p-3"><div><p className="text-sm font-medium text-orange-950">{selectedLabelOrderSns.length} pesanan dipilih untuk label · Maksimal 50</p><p className="mt-1 text-xs text-orange-900">Desktop membuka pratinjau di tab baru; perangkat mobile mengunduh file. Aksi ini belum mengatur pickup/dropoff atau menandai pesanan dikirim.</p></div><Button type="button" size="sm" onClick={() => void printSelectedLabels()} disabled={printingLabels}>{printingLabels ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin"/> : <ShoppingBag className="mr-2 h-4 w-4"/>}Buat & tampilkan resi</Button></div>}
+    {selectedLabelOrderSns.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50 p-3"><div><p className="text-sm font-medium text-orange-950">{selectedLabelOrderSns.length} pesanan dipilih untuk label · Maksimal 50</p><p className="mt-1 text-xs text-orange-900">Desktop membuka pratinjau di tab baru; perangkat mobile mengunduh file. Aksi ini belum mengatur pickup/dropoff atau menandai pesanan dikirim.</p></div><Button type="button" size="sm" onClick={() => void printSelectedLabels()} disabled={printingLabels || Boolean(printingOrderSn)}>{printingLabels ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin"/> : <ShoppingBag className="mr-2 h-4 w-4"/>}Buat & tampilkan resi</Button></div>}
     {loaded && !loading && visibleOrders.length === 0 && <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Tidak ada pesanan untuk status ini dalam 15 hari terakhir.</div>}
     {visibleOrders.length > 0 && <div className="space-y-3">{visibleOrders.map((order) => <article key={order.orderSn} className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-2">{(order.status === "UNPAID" || order.status === "READY_TO_SHIP") && <input type="checkbox" aria-label={`Pilih pesanan ${order.orderSn} untuk pembatalan`} checked={selectedOrderSns.includes(order.orderSn)} disabled={batching || (!selectedOrderSns.includes(order.orderSn) && selectedOrderSns.length >= 20)} onChange={(event) => setSelectedOrderSns((current) => event.target.checked ? [...current, order.orderSn] : current.filter((orderSn) => orderSn !== order.orderSn))}/>}<div>{["READY_TO_SHIP", "PROCESSED", "SHIPPED"].includes(order.status) && <label className="mr-2 inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label={`Pilih pesanan ${order.orderSn} untuk label`} checked={selectedLabelOrderSns.includes(order.orderSn)} disabled={printingLabels || (!selectedLabelOrderSns.includes(order.orderSn) && selectedLabelOrderSns.length >= 50)} onChange={(event) => setSelectedLabelOrderSns((current) => event.target.checked ? [...current, order.orderSn] : current.filter((orderSn) => orderSn !== order.orderSn))}/>Resi</label>}<p className="font-semibold">{order.orderSn}</p><p className="mt-1 text-xs text-muted-foreground">{order.createTime ? new Date(order.createTime * 1000).toLocaleString("id-ID") : "Tanggal tidak tersedia"}</p></div></div>
-        <div className="text-right"><span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-900">{orderStatusLabels[order.status] ?? order.status}</span>{order.shippingCarrier && <p className="mt-1 text-xs text-muted-foreground">{order.shippingCarrier}</p>}<p className="mt-2 text-sm font-semibold">{money(order.totalAmount, order.currency)}</p></div>
+        <div className="flex items-start gap-2">{(order.status === "UNPAID" || order.status === "READY_TO_SHIP") && <input type="checkbox" aria-label={`Pilih pesanan ${order.orderSn} untuk pembatalan`} checked={selectedOrderSns.includes(order.orderSn)} disabled={batching || (!selectedOrderSns.includes(order.orderSn) && selectedOrderSns.length >= 20)} onChange={(event) => setSelectedOrderSns((current) => event.target.checked ? [...current, order.orderSn] : current.filter((orderSn) => orderSn !== order.orderSn))}/>}<div>{["READY_TO_SHIP", "PROCESSED", "SHIPPED"].includes(order.status) && <label className="mr-2 inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label={`Pilih pesanan ${order.orderSn} untuk label`} checked={selectedLabelOrderSns.includes(order.orderSn)} disabled={printingLabels || Boolean(printingOrderSn) || (!selectedLabelOrderSns.includes(order.orderSn) && selectedLabelOrderSns.length >= 50)} onChange={(event) => toggleLabelSelection(order, event.target.checked)}/>Resi</label>}<p className="font-semibold">{order.orderSn}</p><p className="mt-1 text-xs text-muted-foreground">{order.createTime ? new Date(order.createTime * 1000).toLocaleString("id-ID") : "Tanggal tidak tersedia"}</p></div></div>
+        <div className="text-right"><span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-900">{orderStatusLabels[order.status] ?? order.status}</span>{order.shippingCarrier && <p className="mt-1 text-xs text-muted-foreground">{order.shippingCarrier}</p>}<p className="mt-2 text-sm font-semibold">{money(order.totalAmount, order.currency)}</p>{["READY_TO_SHIP", "PROCESSED", "SHIPPED"].includes(order.status) && <Button type="button" size="sm" className="mt-2" onClick={() => void printSelectedLabels(order.orderSn)} disabled={printingLabels || Boolean(printingOrderSn)}>{printingOrderSn === order.orderSn ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin"/> : <ShoppingBag className="mr-2 h-4 w-4"/>}{order.status === "PROCESSED" || order.status === "SHIPPED" ? "Cetak resi" : "Proses & cetak resi"}</Button>}</div>
       </div>
       {order.items.length > 0 ? <ul className="mt-3 divide-y rounded-lg bg-muted/30 px-3">{order.items.map((item, index) => <li key={`${order.orderSn}-${item.sku}-${index}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><div><p className="font-medium">{item.name}{item.variant ? ` · ${item.variant}` : ""}</p><p className="text-xs text-muted-foreground">{item.sku ? `SKU ${item.sku} · ` : ""}Qty {numberFormat.format(item.quantity)}</p></div>{item.price !== null && <span className="text-muted-foreground">{money(item.price, order.currency)} / unit</span>}</li>)}</ul> : <p className="mt-3 rounded-lg bg-muted/30 p-3 text-xs text-muted-foreground">Rincian item tidak dikirim oleh API untuk pesanan ini.</p>}
     </article>)}</div>}

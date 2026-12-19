@@ -74,8 +74,19 @@ export async function POST(request: Request) {
       url.searchParams.set("sign", sign(apiConfig.partnerId, path, timestamp, apiConfig.partnerKey, token.accessToken, String(shopId)));
       const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), cache: "no-store", signal: AbortSignal.timeout(20000) });
       if (raw) {
-        if (!response.ok) throw new Error("shopee_document_download_failed");
-        return { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "application/pdf" };
+        const contentType = response.headers.get("content-type") ?? "application/pdf";
+        const bytes = await response.arrayBuffer();
+        if (!response.ok || contentType.includes("application/json")) {
+          const result = contentType.includes("application/json")
+            ? JSON.parse(new TextDecoder().decode(bytes)) as { error?: string; message?: string; request_id?: string }
+            : null;
+          const error = new Error(result?.error ? "shopee_api_error" : "shopee_document_download_failed") as ShopeeError;
+          error.shopeeError = result?.error;
+          error.shopeeMessage = result?.message?.slice(0, 220);
+          error.requestId = result?.request_id;
+          throw error;
+        }
+        return { bytes, contentType };
       }
       const result = await response.json().catch(() => null) as { error?: string; message?: string; request_id?: string; response?: { result_list?: FailedDocument[] } | unknown; result_list?: FailedDocument[] } | null;
       if (!response.ok || !result || result.error) {
