@@ -48,7 +48,14 @@ export default function TikTokShopConnectionSummary({ configured }: { configured
   return <div className="w-full sm:w-auto sm:min-w-64">
     {loading ? <p className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Memeriksa otorisasi toko…</p>
       : shops.length ? <div className="space-y-1">
-        {shops.map((shop) => <p key={shop.shopId} className="flex items-center gap-1.5 text-xs font-medium text-emerald-700"><Store className="h-3.5 w-3.5" />{shop.name} · ID {shop.shopId} · Terhubung</p>)}
+        {shops.map((shop) => {
+          const developmentShop = /^SANDBOX(?:_|$)/i.test(shop.name);
+          return <div key={shop.shopId} className="flex flex-wrap items-center gap-1.5 text-xs">
+            <Store className="h-3.5 w-3.5 text-emerald-700" />
+            <span className="font-medium text-emerald-700">{shop.name} · ID {shop.shopId} · Terhubung</span>
+            <span className={`rounded-full px-2 py-0.5 font-semibold ${developmentShop ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{developmentShop ? "DEVELOPMENT SHOP" : "TIKTOK SHOP"}</span>
+          </div>;
+        })}
         {warning && <p role="status" className="text-xs text-amber-800">Sebagian koneksi perlu diperiksa: {warning}</p>}
       </div>
       : <p className="text-xs text-muted-foreground">{error ? `Status toko belum dapat dimuat: ${error}` : warning ? `Otorisasi tersimpan, tetapi daftar toko gagal dimuat (${warning}).` : configured ? "Belum ada toko yang terbaca. Segarkan untuk mencoba lagi." : "Konfigurasi TikTok belum tersedia di deployment ini."}</p>}

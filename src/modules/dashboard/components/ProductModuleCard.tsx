@@ -352,7 +352,7 @@ async function pinShortcut() {
 
         {(isOmnichannel || installed || available) && (
           <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-  {isOmnichannel ? <Button asChild className="h-9 flex-1 bg-violet-600 hover:bg-violet-700"><Link href="/dashboard/apps/omnichannel">Lihat detail</Link></Button> : installed ? <Button
+  {installed ? <Button
     asChild
     className="h-9 flex-1 bg-emerald-600 hover:bg-emerald-700"
   >

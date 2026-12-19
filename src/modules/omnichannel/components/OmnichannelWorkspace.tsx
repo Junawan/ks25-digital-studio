@@ -42,16 +42,18 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-semibold"><Wifi className="h-3.5 w-3.5" /> KS25 Omnichannel</span>
           <h1 className="mt-4 text-3xl font-bold tracking-tight">Kelola kanal penjualan</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-white/90">Lihat produk dan toko marketplace dalam satu ruang kerja. Hubungkan toko {environmentLabel} untuk membaca katalog.</p>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-white/90">Pantau toko dan katalog marketplace dalam satu ruang kerja. Kelola koneksi melalui tab Kanal.</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <label className="text-xs font-semibold">Lingkungan
+          <label className="text-xs font-semibold">Lingkungan Shopee
             <select className="ml-2 rounded-full border border-white/30 bg-white/10 px-3 py-2 text-xs text-white" value={selectedEnvironment} onChange={(event) => setSelectedEnvironment(event.target.value as ShopeeEnvironment)}>
               <option className="text-foreground" value="sandbox" disabled={!environmentAvailable.sandbox}>Sandbox</option>
               <option className="text-foreground" value="live" disabled={!environmentAvailable.live}>Live{environmentAvailable.live ? "" : " · perlu konfigurasi"}</option>
             </select>
           </label>
-          {environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}
+          <Button type="button" onClick={() => setActiveTab("channels")} className="bg-orange-600 text-white hover:bg-orange-700">
+            <Store className="mr-2 h-4 w-4" />Hubungkan toko
+          </Button>
         </div>
       </header>
 
@@ -65,21 +67,24 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
       </nav>
 
       {activeTab === "overview" && <section className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Toko terhubung</p><p className="mt-2 text-3xl font-bold">{loading ? "—" : environmentShops.length}</p><p className="mt-1 text-xs text-muted-foreground">Akses Shopee {environmentLabel}</p></article>
-          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Katalog</p><p className="mt-2 text-lg font-semibold">Baca dari marketplace</p><p className="mt-1 text-xs text-muted-foreground">Pembaruan ke Shopee belum diaktifkan</p></article>
-          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Kanal berikutnya</p><p className="mt-2 text-lg font-semibold">TikTok Shop</p><p className="mt-1 text-xs text-muted-foreground">{tiktokConfigured ? "Konfigurasi tersedia; siap memulai otorisasi seller." : "ISV disetujui; menunggu aplikasi dipublikasikan dan kredensial server dikonfigurasi."}</p></article>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Toko Shopee terhubung</p><p className="mt-2 text-3xl font-bold">{loading ? "—" : shops.length}</p><p className="mt-1 text-xs text-muted-foreground">Gabungan Live dan Sandbox</p></article>
+          <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Katalog</p><p className="mt-2 text-lg font-semibold">Baca langsung dari marketplace</p><p className="mt-1 text-xs text-muted-foreground">Pilih Shopee atau TikTok Shop di tab Produk.</p></article>
         </div>
         <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="font-semibold">Toko Shopee {environmentLabel}</h2><p className="mt-1 text-sm text-muted-foreground">Daftar toko yang diotorisasi untuk lingkungan {environmentLabel}.</p></div>
+            <div><h2 className="font-semibold">Semua toko Shopee</h2><p className="mt-1 text-sm text-muted-foreground">Toko Live dan Sandbox ditampilkan bersama dengan label lingkungan.</p></div>
             <Button type="button" variant="outline" size="sm" onClick={() => void reload()} disabled={loading}><LoaderCircle className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : "hidden"}`} />Segarkan status</Button>
           </div>
           {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-          {loading ? <p className="mt-4 text-sm text-muted-foreground">Memuat toko…</p> : environmentShops.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {environmentShops.map((shop) => <div key={`${shop.environment}-${shop.shopId}`} className="flex items-center gap-3 rounded-xl border bg-muted/20 p-4"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800"><Store className="h-5 w-5" /></span><div><p className="text-sm font-semibold">Shop ID {shop.shopId}</p><p className="text-xs text-muted-foreground">Tersambung · {shop.environment === "live" ? "Live" : "Sandbox"}</p></div></div>)}
-          </div> : <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-dashed p-5"><p className="text-sm text-muted-foreground">Belum ada toko Shopee {environmentLabel} yang terhubung.</p>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>}
+          {loading ? <p className="mt-4 text-sm text-muted-foreground">Memuat toko…</p> : shops.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {shops.map((shop) => <div key={`${shop.environment}-${shop.shopId}`} className="flex items-center gap-3 rounded-xl border bg-muted/20 p-4"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800"><Store className="h-5 w-5" /></span><div><p className="text-sm font-semibold">Shop ID {shop.shopId}</p><p className="text-xs text-muted-foreground">Tersambung · {shop.environment === "live" ? "Live" : "Sandbox"}</p></div><span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-semibold ${shop.environment === "live" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>{shop.environment === "live" ? "LIVE" : "SANDBOX"}</span></div>)}
+          </div> : <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-dashed p-5"><p className="text-sm text-muted-foreground">Belum ada toko Shopee yang terhubung.</p>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>}
           {!environmentAvailable.live && <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0" /><span>Mode Live belum siap. Setelah aplikasi Shopee disetujui untuk Go Live, tambahkan <code>SHOPEE_LIVE_PARTNER_ID</code>, <code>SHOPEE_LIVE_PARTNER_KEY</code>, dan <code>SHOPEE_LIVE_REDIRECT_URI</code> di konfigurasi server lalu deploy ulang.</span></div>}
+        </div>
+        <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+          <div className="mb-3"><h2 className="font-semibold">Toko TikTok Shop</h2><p className="mt-1 text-sm text-muted-foreground">Status otorisasi toko TikTok untuk ruang kerja ini.</p></div>
+          <TikTokShopConnectionSummary configured={tiktokConfigured} />
         </div>
       </section>}
 
