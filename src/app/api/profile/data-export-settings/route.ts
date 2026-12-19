@@ -19,7 +19,7 @@ function verifyPinHash(pin: string, saltHex: string, expectedHex: string) {
 function validSettings(value: unknown): value is DataExportSettings {
   if (!value || typeof value !== "object") return false;
   const settings = value as DataExportSettings;
-  if (typeof settings.email !== "string" || settings.email.length > 254) return false;
+  if (typeof settings.email !== "string" || settings.email.length > 2500) return false;
   if (!settings.schedules || typeof settings.schedules !== "object") return false;
   return EXPORT_TYPES.every((type: ExportType) => {
     const schedule = settings.schedules[type];
@@ -30,7 +30,13 @@ function validSettings(value: unknown): value is DataExportSettings {
       && Number.isInteger(schedule.monthDay) && schedule.monthDay >= 1 && schedule.monthDay <= 28
       && /^\d{2}:\d{2}$/.test(schedule.time)
       && Number(schedule.time.slice(0, 2)) < 24
-      && Number(schedule.time.slice(3)) < 60;
+      && Number(schedule.time.slice(3)) < 60
+      && (type !== "absensi" || (
+        Number.isInteger(schedule.periodStartWeekDay) && schedule.periodStartWeekDay! >= 0 && schedule.periodStartWeekDay! <= 6
+        && Number.isInteger(schedule.periodEndWeekDay) && schedule.periodEndWeekDay! >= 0 && schedule.periodEndWeekDay! <= 6
+        && Number.isInteger(schedule.periodStartDay) && schedule.periodStartDay! >= 1 && schedule.periodStartDay! <= 31
+        && Number.isInteger(schedule.periodEndDay) && schedule.periodEndDay! >= 1 && schedule.periodEndDay! <= 31
+      ));
   });
 }
 
@@ -95,11 +101,11 @@ export async function POST(request: Request) {
     }
     if (body.action !== "save" || !validSettings(body.settings)) return Response.json({ error: "Periksa kembali email dan jadwal pengiriman." }, { status: 400 });
     const settings = body.settings;
-    const email = settings.email.trim().toLowerCase();
-    if (EXPORT_TYPES.some((type) => settings.schedules[type].enabled) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return Response.json({ error: "Isi alamat email yang valid sebelum mengaktifkan jadwal." }, { status: 400 });
+    const recipients = [...new Set(settings.email.split(/[,;\n]+/).map((email) => email.trim().toLowerCase()).filter(Boolean))];
+    if (recipients.length > 10 || (EXPORT_TYPES.some((type) => settings.schedules[type].enabled) && (!recipients.length || recipients.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))))) {
+      return Response.json({ error: "Masukkan maksimal 10 alamat email yang valid, pisahkan dengan koma." }, { status: 400 });
     }
-    await ref.set({ companyId: body.companyId, email, schedules: settings.schedules, updatedAt: new Date(), updatedBy: identity.uid });
+    await ref.set({ companyId: body.companyId, email: recipients.join(","), schedules: settings.schedules, updatedAt: new Date(), updatedBy: identity.uid });
     return Response.json({ ok: true });
   } catch (error) {
     console.error("data-export-settings", error);

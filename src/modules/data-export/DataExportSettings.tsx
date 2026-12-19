@@ -39,7 +39,11 @@ export default function DataExportSettings({ companyId }: { companyId: string })
     event.preventDefault(); setBusy(true); setMessage("");
     try {
       const result = await request("load");
-      if (result.settings) setSettings(result.settings);
+      if (result.settings) setSettings({
+        ...DEFAULT_EXPORT_SETTINGS,
+        ...result.settings,
+        schedules: Object.fromEntries(EXPORT_TYPES.map((type) => [type, { ...DEFAULT_EXPORT_SETTINGS.schedules[type], ...result.settings!.schedules[type] }])) as Settings["schedules"],
+      });
       setUnlocked(true); setExpanded(true); setMessage("Akses admin berhasil diverifikasi.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "PIN admin belum dapat diverifikasi."); }
     finally { setBusy(false); }
@@ -67,7 +71,7 @@ export default function DataExportSettings({ companyId }: { companyId: string })
         <label className="block text-sm">PIN admin<Input className="mt-1" type="password" inputMode="numeric" value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 12))} required /></label>
         <Button className="w-full" disabled={busy}>{busy ? "Memeriksa…" : "Verifikasi PIN"}</Button>
       </form> : <>
-        <label className="block text-sm">Email penerima<Input className="mt-1" type="email" placeholder="pemilik@contoh.com" value={settings.email} onChange={(event) => setSettings((current) => ({ ...current, email: event.target.value }))} /></label>
+        <label className="block text-sm">Email penerima<Input className="mt-1" type="text" inputMode="email" placeholder="pemilik@contoh.com, keuangan@contoh.com" value={settings.email} onChange={(event) => setSettings((current) => ({ ...current, email: event.target.value }))} /><span className="mt-1 block text-xs text-muted-foreground">Pisahkan beberapa alamat dengan koma atau baris baru (maksimal 10 penerima).</span></label>
         <div className="space-y-3">{EXPORT_TYPES.map((type) => {
           const schedule = settings.schedules[type];
           return <div key={type} className="rounded-lg border p-3">
@@ -76,6 +80,7 @@ export default function DataExportSettings({ companyId }: { companyId: string })
               <label className="block text-sm">Waktu (WIB)<Input className="mt-1 w-36" type="time" value={schedule.time} onChange={(event) => changeSchedule(type, { time: event.target.value })} /></label>
               <label className="block text-sm">Frekuensi<select className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={schedule.frequency} onChange={(event) => changeSchedule(type, { frequency: event.target.value as "weekly" | "monthly" })}><option value="weekly">Mingguan</option><option value="monthly">Bulanan</option></select></label>
               {schedule.frequency === "weekly" ? <label className="block text-sm">Hari pengiriman<select className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={schedule.weekDay} onChange={(event) => changeSchedule(type, { weekDay: Number(event.target.value) })}>{WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label> : <label className="block text-sm">Tanggal pengiriman<Input className="mt-1 w-28" type="number" min={1} max={28} value={schedule.monthDay} onChange={(event) => changeSchedule(type, { monthDay: Math.min(28, Math.max(1, Number(event.target.value))) })} /><span className="mt-1 block text-xs text-muted-foreground">Pilih tanggal 1–28 agar berlaku di semua bulan.</span></label>}
+              {type === "absensi" && <fieldset className="space-y-3 rounded-md bg-muted/40 p-3"><legend className="px-1 text-sm font-medium">Rentang periode absensi yang direkap</legend>{schedule.frequency === "weekly" ? <div className="grid grid-cols-2 gap-2"><label className="block text-xs">Hari mulai<select className="mt-1 h-10 w-full rounded-md border bg-background px-2 text-sm" value={schedule.periodStartWeekDay ?? 1} onChange={(event) => changeSchedule(type, { periodStartWeekDay: Number(event.target.value) })}>{WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label><label className="block text-xs">Hari akhir<select className="mt-1 h-10 w-full rounded-md border bg-background px-2 text-sm" value={schedule.periodEndWeekDay ?? 0} onChange={(event) => changeSchedule(type, { periodEndWeekDay: Number(event.target.value) })}>{WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label></div> : <div className="grid grid-cols-2 gap-2"><label className="block text-xs">Tanggal mulai<Input className="mt-1" type="number" min={1} max={31} value={schedule.periodStartDay ?? 1} onChange={(event) => changeSchedule(type, { periodStartDay: Math.min(31, Math.max(1, Number(event.target.value))) })} /></label><label className="block text-xs">Tanggal akhir<Input className="mt-1" type="number" min={1} max={31} value={schedule.periodEndDay ?? 31} onChange={(event) => changeSchedule(type, { periodEndDay: Math.min(31, Math.max(1, Number(event.target.value))) })} /></label></div>}<p className="text-xs text-muted-foreground">Email absensi berisi data dari awal hingga akhir periode ini, termasuk rentang yang melewati pergantian bulan.</p></fieldset>}
             </div>}
           </div>;
         })}</div>

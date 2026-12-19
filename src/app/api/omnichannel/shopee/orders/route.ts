@@ -21,7 +21,7 @@ type ShopTokenDoc = {
   accessTokenExpiresAt?: Timestamp;
   refreshTokenExpiresAt?: Timestamp;
 };
-type OrderStatus = "UNPAID" | "READY_TO_SHIP" | "PROCESSED" | "SHIPPED" | "COMPLETED" | "IN_CANCEL" | "CANCELLED" | "INVOICE_PENDING";
+type OrderStatus = "UNPAID" | "READY_TO_SHIP" | "PROCESSED" | "SHIPPED" | "TO_CONFIRM_RECEIVE" | "COMPLETED" | "IN_CANCEL" | "CANCELLED" | "TO_RETURN" | "INVOICE_PENDING";
 type OrderItem = {
   item_name?: string;
   model_name?: string;
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "invalid_time_range" }, { status: 400 });
     }
     const status = typeof body?.status === "string" && body.status !== "ALL" ? body.status as OrderStatus : null;
-    const allowedStatuses: OrderStatus[] = ["UNPAID", "READY_TO_SHIP", "PROCESSED", "SHIPPED", "COMPLETED", "IN_CANCEL", "CANCELLED", "INVOICE_PENDING"];
+    const allowedStatuses: OrderStatus[] = ["UNPAID", "READY_TO_SHIP", "PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED", "IN_CANCEL", "CANCELLED", "TO_RETURN", "INVOICE_PENDING"];
     if (status && !allowedStatuses.includes(status)) return Response.json({ error: "invalid_order_status" }, { status: 400 });
     const cursor = typeof body?.cursor === "string" ? body.cursor.slice(0, 1024) : "";
 

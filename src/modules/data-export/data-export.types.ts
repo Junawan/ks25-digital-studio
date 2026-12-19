@@ -8,6 +8,10 @@ export interface ExportSchedule {
   weekDay: number;
   monthDay: number;
   time: string;
+  periodStartWeekDay?: number;
+  periodEndWeekDay?: number;
+  periodStartDay?: number;
+  periodEndDay?: number;
 }
 
 export type ExportSchedules = Record<ExportType, ExportSchedule>;
@@ -22,7 +26,7 @@ export const DEFAULT_EXPORT_SETTINGS: DataExportSettings = {
   schedules: {
     pemasukan: { enabled: false, frequency: "weekly", weekDay: 1, monthDay: 1, time: "08:00" },
     pengeluaran: { enabled: false, frequency: "weekly", weekDay: 1, monthDay: 1, time: "08:00" },
-    absensi: { enabled: false, frequency: "weekly", weekDay: 1, monthDay: 1, time: "08:00" },
+    absensi: { enabled: false, frequency: "weekly", weekDay: 1, monthDay: 1, time: "08:00", periodStartWeekDay: 1, periodEndWeekDay: 0, periodStartDay: 1, periodEndDay: 31 },
     laporan: { enabled: false, frequency: "monthly", weekDay: 1, monthDay: 1, time: "08:00" },
   },
 };
