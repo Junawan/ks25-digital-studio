@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoaderCircle, PackageSearch, RefreshCw, Search } from "lucide-react";
+import { LoaderCircle, PackageSearch, Pencil, RefreshCw, Search } from "lucide-react";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
 import type { ShopeeEnvironment } from "../shopee/config";
+import ShopeeProductEditor from "./ShopeeProductEditor";
 
 interface ShopeeProduct {
   itemId: string;
@@ -44,6 +45,7 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
   const [listedCount, setListedCount] = useState(0);
   const [detailCount, setDetailCount] = useState(0);
   const [diagnostics, setDiagnostics] = useState<CatalogResponse["diagnostics"]>({ itemArrayKey: "none", responseTotalCount: null });
+  const [editingProduct, setEditingProduct] = useState<ShopeeProduct | null>(null);
   const visibleProducts = products.filter((product) => status === "ALL" || product.status === status);
   const filteredProducts = visibleProducts.filter((product) => {
     const query = search.trim().toLowerCase();
@@ -135,15 +137,18 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
                 <p className="truncate text-sm font-medium">{product.name}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">ID {product.itemId}{product.sku ? ` · SKU ${product.sku}` : ""} · {product.status}</p>
               </div>
-              <div className="shrink-0 text-right text-sm">
+              <div className="flex shrink-0 items-center gap-3 text-sm">
                 {product.price === null ? <p className="text-xs text-muted-foreground">Harga perlu dibaca dari varian</p> : <p className="font-semibold">{formatPrice.format(product.price)}</p>}
-                {product.stock === null ? <p className="text-xs text-muted-foreground">Stok perlu dibaca dari varian</p> : <p className="text-xs text-muted-foreground">Stok {product.stock}</p>}
+                <div className="text-right">{product.stock === null ? <p className="text-xs text-muted-foreground">Stok perlu dibaca dari varian</p> : <p className="text-xs text-muted-foreground">Stok {product.stock}</p>}
+                  <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setEditingProduct(product)}><Pencil className="mr-1.5 h-3.5 w-3.5"/>Edit produk</Button>
+                </div>
               </div>
             </li>
           ))}
         </ul>}
         {hasNextPage && <Button type="button" variant="ghost" size="sm" onClick={() => void loadPage(nextOffset, true)} disabled={loading} className="mt-2">Muat halaman berikutnya</Button>}
       </>}
+      <ShopeeProductEditor open={Boolean(editingProduct)} onOpenChange={(open) => { if (!open) setEditingProduct(null); }} product={editingProduct} shopId={shopId} environment={environment} onSaved={() => void loadPage(0, false)} />
     </div>
   );
 }

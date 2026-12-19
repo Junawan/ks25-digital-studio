@@ -2,23 +2,25 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, CircleHelp, LayoutDashboard, LoaderCircle, Package, ShoppingBag, Store, Wifi } from "lucide-react";
+import { ArrowLeft, CircleHelp, LayoutDashboard, LoaderCircle, Package, Percent, ShoppingBag, Store, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ShopeeEnvironment } from "../shopee/config";
 import { useShopeeConnectedShops } from "../hooks/useShopeeConnectedShops";
 import ShopeeConnectButton from "./ShopeeConnectButton";
 import ShopeeOrderManager from "./ShopeeOrderManager";
 import ShopeeProductCatalog from "./ShopeeProductCatalog";
+import ShopeePromotionManager from "./ShopeePromotionManager";
 import TikTokConnectButton from "./TikTokConnectButton";
 import TikTokShopCatalog from "./TikTokShopCatalog";
 import TikTokShopConnectionSummary from "./TikTokShopConnectionSummary";
 
-type OmnichannelTab = "overview" | "products" | "orders" | "channels";
+type OmnichannelTab = "overview" | "products" | "orders" | "promotions" | "channels";
 
 const tabs: Array<{ id: OmnichannelTab; label: string; icon: typeof LayoutDashboard }> = [
   { id: "overview", label: "Ringkasan", icon: LayoutDashboard },
   { id: "products", label: "Produk", icon: Package },
   { id: "orders", label: "Pesanan", icon: ShoppingBag },
+  { id: "promotions", label: "Promosi", icon: Percent },
   { id: "channels", label: "Kanal", icon: Store },
 ];
 
@@ -108,6 +110,8 @@ export default function OmnichannelWorkspace({ environmentAvailable, tiktokConfi
       </section>}
 
       {activeTab === "orders" && <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">{selectedShop ? <ShopeeOrderManager key={`${selectedShop.environment}-${selectedShop.shopId}`} shopId={selectedShop.shopId} environment={selectedShop.environment} /> : <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-6"><div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><ShoppingBag className="h-5 w-5" /></span><div><h2 className="font-semibold">Pesanan marketplace</h2><p className="mt-1 text-sm text-muted-foreground">Hubungkan toko Shopee {environmentLabel} untuk memuat daftar pesanan.</p></div></div>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>}</section>}
+
+      {activeTab === "promotions" && (selectedShop ? <ShopeePromotionManager key={`${selectedShop.environment}-${selectedShop.shopId}`} shopId={selectedShop.shopId} environment={selectedShop.environment} /> : <section className="rounded-2xl border border-dashed p-6"><h2 className="font-semibold">Promosi Shopee</h2><p className="mt-1 text-sm text-muted-foreground">Hubungkan toko Shopee {environmentLabel} untuk melihat dan mengelola promosi.</p>{environmentAvailable[selectedEnvironment] && <div className="mt-3"><ShopeeConnectButton environment={selectedEnvironment} /></div>}</section>)}
 
       {activeTab === "channels" && <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"><div><h2 className="text-lg font-semibold">Kanal penjualan · {environmentLabel}</h2><p className="mt-1 text-sm text-muted-foreground">Mode {environmentLabel} berlaku untuk daftar toko dan koneksi semua marketplace.</p></div>
         <div className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><Store className="h-5 w-5" /></span><div><h3 className="font-semibold">Shopee {environmentLabel}</h3><p className="text-xs text-muted-foreground">{environmentShops.length ? `${environmentShops.length} toko ${environmentLabel} terhubung` : "Belum ada toko terhubung"}</p></div></div>{environmentAvailable[selectedEnvironment] && <ShopeeConnectButton environment={selectedEnvironment} />}</div>

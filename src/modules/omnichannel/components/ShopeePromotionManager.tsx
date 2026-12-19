@@ -1,0 +1,83 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { LoaderCircle, Percent, Plus, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/core/providers/AuthProvider";
+import { Button } from "@/components/ui/button";
+import type { ShopeeEnvironment } from "../shopee/config";
+
+type Discount = { discount_id: number | string; discount_name: string; status?: string; start_time?: number; end_time?: number };
+type ApiPayload = { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string; result?: { discount_list?: Discount[]; more?: boolean; total_count?: number; discount_id?: number | string; error_list?: Array<{ failed_reason?: string }> } };
+const localDateTime = (date: Date) => { const offset = date.getTimezoneOffset(); return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16); };
+
+export default function ShopeePromotionManager({ shopId, environment }: { shopId: string; environment: ShopeeEnvironment }) {
+  const { user } = useAuth();
+  const [discounts, setDiscounts] = useState<Discount[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [name, setName] = useState("");
+  const [startTime, setStartTime] = useState(() => localDateTime(new Date(Date.now() + 2 * 3600_000)));
+  const [endTime, setEndTime] = useState(() => localDateTime(new Date(Date.now() + 26 * 3600_000)));
+  const [itemId, setItemId] = useState("");
+  const [modelId, setModelId] = useState("");
+  const [promotionPrice, setPromotionPrice] = useState("");
+  const [purchaseLimit, setPurchaseLimit] = useState("0");
+
+  const callApi = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
+    if (!user) throw new Error("Sesi pengguna belum tersedia.");
+    const response = await fetch("/api/omnichannel/shopee/promotions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ action, shopId, environment, ...extra }), cache: "no-store" });
+    const payload = await response.json().catch(() => null) as ApiPayload | null;
+    if (!response.ok) throw new Error(payload?.shopeeMessage || (payload?.shopeeError ? `Shopee: ${payload.shopeeError}` : payload?.error === "shopee_api_error" ? `Shopee menolak permintaan${payload.requestId ? ` · ID ${payload.requestId}` : ""}` : payload?.error === "shop_not_connected" ? "Toko tidak terhubung pada mode yang dipilih." : "Permintaan promosi gagal."));
+    return payload?.result ?? {};
+  }, [environment, shopId, user]);
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    setLoading(true); setError("");
+    try { const result = await callApi("list"); setDiscounts(result.discount_list ?? []); }
+    catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Promosi gagal dimuat."); }
+    finally { setLoading(false); }
+  }, [callApi, user]);
+  useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    const start = Math.floor(new Date(startTime).getTime() / 1000);
+    const end = Math.floor(new Date(endTime).getTime() / 1000);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < Math.floor(Date.now() / 1000) + 3600 || end <= start) { setError("Mulai promosi minimal satu jam dari sekarang dan waktu selesai harus sesudah waktu mulai."); return; }
+    if (!window.confirm(`Buat promosi “${name.trim()}” di toko Shopee ${shopId} (${environment === "live" ? "Live" : "Sandbox"})? Promosi akan dikirim langsung ke Shopee.`)) return;
+    setSaving(true); setError("");
+    try {
+      const created = await callApi("create", { name: name.trim(), startTime: start, endTime: end });
+      const discountId = created.discount_id;
+      if (!discountId) throw new Error("Promosi dibuat, tetapi ID tidak diterima. Segarkan daftar sebelum mencoba lagi.");
+      if (itemId.trim() && promotionPrice.trim()) {
+        try { await callApi("add_item", { discountId: String(discountId), itemId: itemId.trim(), modelId: modelId.trim(), promotionPrice: Number(promotionPrice), purchaseLimit: Number(purchaseLimit) }); }
+        catch (itemError) { await load(); throw new Error(`Promosi berhasil dibuat (ID ${discountId}), tetapi produk belum ditambahkan: ${itemError instanceof Error ? itemError.message : "gagal"}`); }
+      }
+      toast.success(itemId.trim() ? "Promosi dan produk berhasil dikirim ke Shopee." : "Promosi berhasil dibuat. Tambahkan produk melalui kolom produk di form untuk menyertakannya.");
+      setName(""); setItemId(""); setModelId(""); setPromotionPrice(""); await load();
+    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Promosi gagal disimpan."); }
+    finally { setSaving(false); }
+  }
+
+  return <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Percent className="h-5 w-5 text-violet-700"/><h2 className="text-lg font-semibold">Promosi Shopee</h2></div><p className="mt-1 text-sm text-muted-foreground">Buat diskon toko dan sertakan satu produk. Waktu mengikuti zona lokal perangkat.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`}/>Segarkan</Button></div>
+    <form onSubmit={(event) => void submit(event)} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+      <label className="space-y-1 text-sm font-medium sm:col-span-2">Nama promosi<input className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required /></label>
+      <label className="space-y-1 text-sm font-medium">Mulai<input type="datetime-local" className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={startTime} onChange={(event) => setStartTime(event.target.value)} required /></label>
+      <label className="space-y-1 text-sm font-medium">Selesai<input type="datetime-local" className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={endTime} onChange={(event) => setEndTime(event.target.value)} required /></label>
+      <label className="space-y-1 text-sm font-medium">ID produk Shopee (opsional)<input inputMode="numeric" pattern="[0-9]*" className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={itemId} onChange={(event) => setItemId(event.target.value)} placeholder="Salin dari katalog produk" /></label>
+      <label className="space-y-1 text-sm font-medium">ID varian (opsional)<input inputMode="numeric" pattern="[0-9]*" className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={modelId} onChange={(event) => setModelId(event.target.value)} placeholder="Isi jika produk memiliki varian" disabled={!itemId} /></label>
+      <label className="space-y-1 text-sm font-medium">Harga promosi (Rp)<input type="number" min="1" step="1" className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={promotionPrice} onChange={(event) => setPromotionPrice(event.target.value)} disabled={!itemId} /></label>
+      <label className="space-y-1 text-sm font-medium">Batas pembelian per pesanan<input type="number" min="0" step="1" className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={purchaseLimit} onChange={(event) => setPurchaseLimit(event.target.value)} disabled={!itemId} /><span className="block text-xs font-normal text-muted-foreground">0 berarti tanpa batas khusus.</span></label>
+      <div className="flex items-end sm:justify-end"><Button type="submit" disabled={saving || !name.trim() || Boolean(itemId && !promotionPrice)}>{saving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin"/> : <Plus className="mr-2 h-4 w-4"/>}Buat promosi</Button></div>
+    </form>
+    {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+    <div><h3 className="font-semibold">Daftar promosi</h3>{loading ? <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>Memuat promosi…</p> : discounts.length ? <div className="mt-3 space-y-2">{discounts.map((discount) => <article key={String(discount.discount_id)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><p className="font-medium">{discount.discount_name}</p><p className="text-xs text-muted-foreground">ID {discount.discount_id} · {discount.start_time ? new Date(discount.start_time * 1000).toLocaleString("id-ID") : "—"} – {discount.end_time ? new Date(discount.end_time * 1000).toLocaleString("id-ID") : "—"}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{discount.status ?? "Status tidak tersedia"}</span></article>)}</div> : <p className="mt-2 text-sm text-muted-foreground">Belum ada promosi yang dikembalikan oleh Shopee.</p>}</div>
+    <p className="text-xs text-muted-foreground">Pembuatan promosi adalah perubahan langsung pada toko yang dipilih. Shopee dapat menolak item atau jadwal berdasarkan harga, stok, status produk, dan izin aplikasi.</p>
+  </section>;
+}

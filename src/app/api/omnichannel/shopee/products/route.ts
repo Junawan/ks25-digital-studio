@@ -94,7 +94,7 @@ function isInvalidAccessToken(error: unknown) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown; status?: unknown; itemId?: unknown; environment?: unknown } | null;
+  const body = await request.json().catch(() => null) as { shopId?: unknown; offset?: unknown; status?: unknown; itemId?: unknown; includeModels?: unknown; environment?: unknown } | null;
   const environment: ShopeeEnvironment = body?.environment === "live" ? "live" : "sandbox";
   const config = getShopeeEnvironmentConfig(environment);
   if (!config) return Response.json({ error: "shopee_setup_incomplete" }, { status: 503 });
@@ -183,13 +183,15 @@ export async function POST(request: Request) {
       item_id?: number | string;
       item_name?: string;
       item_sku?: string;
+      description?: string;
+      category_id?: number;
       item_status?: string;
       update_time?: number;
-      images?: { image_url_list?: string[] };
-      image?: { image_url_list?: string[] };
+      images?: { image_id_list?: string[]; image_url_list?: string[] };
+      image?: { image_id_list?: string[]; image_url_list?: string[] };
       price_info?: { current_price?: number; original_price?: number }[] | { current_price?: number; original_price?: number };
       normal_stock?: number;
-      stock_info_v2?: { summary_info?: { total_available_stock?: number }; seller_stock?: Array<{ stock?: number }> };
+      stock_info_v2?: { summary_info?: { total_available_stock?: number }; seller_stock?: Array<{ location_id?: string; stock?: number }> };
     };
     let details: ProductInfo[] = [];
     if (itemIds.length) {
@@ -215,11 +217,47 @@ export async function POST(request: Request) {
         stock: stockValue === undefined ? null : safeNumber(stockValue),
         imageUrl: item.images?.image_url_list?.[0] ?? item.image?.image_url_list?.[0] ?? "",
         updatedAt: typeof item.update_time === "number" ? new Date(item.update_time * 1000).toISOString() : null,
+        ...(requestedItemId ? {
+          description: String(item.description ?? ""),
+          categoryId: typeof item.category_id === "number" ? item.category_id : null,
+          imageIds: item.images?.image_id_list ?? item.image?.image_id_list ?? [],
+          imageUrls: item.images?.image_url_list ?? item.image?.image_url_list ?? [],
+          sellerStock: sellerStockEntries?.map((entry) => ({ locationId: String(entry.location_id ?? ""), stock: safeNumber(entry.stock) })) ?? [],
+        } : {}),
       };
     });
 
+    let models: Array<{ modelId: string; name: string; sku: string; price: number | null; stock: number | null; locations: Array<{ locationId: string; stock: number }> }> = [];
+    if (requestedItemId && body?.includeModels === true) {
+      type ModelListResponse = { model?: Array<{ model_id?: number | string; model_sku?: string; model_status?: string; price_info?: Array<{ original_price?: number; current_price?: number }>;
+        stock_info_v2?: { summary_info?: { total_available_stock?: number }; seller_stock?: Array<{ location_id?: string; stock?: number }> }; tier_index?: number[] }>;
+        tier_variation?: Array<{ name?: string; option_list?: Array<{ option?: string }> }> };
+      const response = await getWithTokenRecovery<ModelListResponse>("/api/v2/product/get_model_list", { item_id: requestedItemId });
+      const tiers = response?.tier_variation ?? [];
+      models = (response?.model ?? []).map((model) => {
+        const priceInfo = model.price_info?.[0];
+        const locationStock = model.stock_info_v2?.seller_stock ?? [];
+        const tierName = (model.tier_index ?? []).map((index, tierIndex) => tiers[tierIndex]?.option_list?.[index]?.option ?? "")
+          .filter(Boolean).join(" / ");
+        return {
+          modelId: String(model.model_id ?? "0"),
+          name: tierName || "Produk utama",
+          sku: String(model.model_sku ?? ""),
+          price: priceInfo ? safeNumber(priceInfo.original_price ?? priceInfo.current_price) : null,
+          stock: locationStock.reduce((sum, entry) => sum + safeNumber(entry.stock), 0),
+          locations: locationStock.map((entry) => ({ locationId: String(entry.location_id ?? ""), stock: safeNumber(entry.stock) })),
+        };
+      });
+      if (!models.length && products.length) {
+        const product = products[0];
+        models = [{ modelId: "0", name: "Produk utama", sku: product.sku, price: product.price, stock: product.stock,
+          locations: (product.sellerStock ?? []).map((entry) => ({ locationId: entry.locationId, stock: entry.stock })) }];
+      }
+    }
+
     return Response.json({
       products,
+      ...(requestedItemId && body?.includeModels === true ? { models } : {}),
       totalCount: requestedItemId ? products.length : typeof list.total_count === "number" ? list.total_count : products.length,
       listedCount: itemIds.length,
       detailCount: details.length,
