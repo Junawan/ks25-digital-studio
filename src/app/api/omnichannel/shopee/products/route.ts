@@ -191,6 +191,8 @@ export async function POST(request: Request) {
       image?: { image_id_list?: string[]; image_url_list?: string[] };
       price_info?: { current_price?: number; original_price?: number }[] | { current_price?: number; original_price?: number };
       normal_stock?: number;
+      weight?: number | string;
+      dimension?: { package_height?: number; package_length?: number; package_width?: number };
       stock_info_v2?: { summary_info?: { total_available_stock?: number }; seller_stock?: Array<{ location_id?: string; stock?: number }> };
     };
     let details: ProductInfo[] = [];
@@ -223,6 +225,8 @@ export async function POST(request: Request) {
           imageIds: item.images?.image_id_list ?? item.image?.image_id_list ?? [],
           imageUrls: item.images?.image_url_list ?? item.image?.image_url_list ?? [],
           sellerStock: sellerStockEntries?.map((entry) => ({ locationId: String(entry.location_id ?? ""), stock: safeNumber(entry.stock) })) ?? [],
+          itemWeight: item.weight == null ? null : safeNumber(item.weight),
+          itemDimension: item.dimension ? { height: safeNumber(item.dimension.package_height), length: safeNumber(item.dimension.package_length), width: safeNumber(item.dimension.package_width) } : null,
         } : {}),
       };
     });
@@ -254,7 +258,7 @@ export async function POST(request: Request) {
       });
       if (!models.length && products.length) {
         const product = products[0];
-        models = [{ modelId: "0", name: "Produk utama", tierIndex: [], weight: null, dimension: null, sku: product.sku, price: product.price, stock: product.stock,
+        models = [{ modelId: "0", name: "Produk utama", tierIndex: [], weight: product.itemWeight ?? null, dimension: product.itemDimension ?? null, sku: product.sku, price: product.price, stock: product.stock,
           locations: (product.sellerStock ?? []).map((entry) => ({ locationId: entry.locationId, stock: entry.stock })) }];
       }
     }

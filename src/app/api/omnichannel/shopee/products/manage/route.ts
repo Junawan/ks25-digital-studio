@@ -31,7 +31,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as (Record<string, unknown> & {
     shopId?: unknown; environment?: unknown; itemId?: unknown; action?: unknown;
     itemName?: unknown; description?: unknown; itemStatus?: unknown; imageIds?: unknown; priceList?: unknown; stockList?: unknown;
-    tierName?: unknown; option?: unknown; options?: unknown; existingModels?: unknown; tierIndex?: unknown; price?: unknown; stock?: unknown; modelSku?: unknown; weight?: unknown; dimension?: unknown;
+    modelUpdateList?: unknown;
+    tierName?: unknown; option?: unknown; options?: unknown; existingModels?: unknown; tierIndex?: unknown; price?: unknown; stock?: unknown; modelSku?: unknown; weight?: unknown; dimension?: unknown; baseOption?: unknown; baseModel?: unknown;
   }) | null;
   if (!body) return Response.json({ error: "invalid_request_body" }, { status: 400 });
   const environment: ShopeeEnvironment = body?.environment === "live" ? "live" : "sandbox";
@@ -69,6 +70,17 @@ export async function POST(request: Request) {
       }
       payload.image = { image_id_list: body.imageIds };
     }
+    if (body.weight !== undefined) {
+      const weight = Number(body.weight);
+      if (!Number.isFinite(weight) || weight <= 0) return Response.json({ error: "invalid_item_weight" }, { status: 400 });
+      payload.weight = weight;
+    }
+    if (body.dimension !== undefined) {
+      const dimension = body.dimension && typeof body.dimension === "object" ? body.dimension as Record<string, unknown> : null;
+      const height = Number(dimension?.height); const length = Number(dimension?.length); const width = Number(dimension?.width);
+      if (![height, length, width].every((value) => Number.isSafeInteger(value) && value > 0)) return Response.json({ error: "invalid_item_dimension" }, { status: 400 });
+      payload.dimension = { package_height: height, package_length: length, package_width: width };
+    }
     if (!Object.keys(payload).some((key) => key !== "item_id")) return Response.json({ error: "no_product_changes" }, { status: 400 });
     path = "/api/v2/product/update_item";
   } else if (action === "update_price") {
@@ -98,6 +110,25 @@ export async function POST(request: Request) {
       return { model_id: Number(row.modelId), seller_stock: sellerStock };
     }) };
     path = "/api/v2/product/update_stock";
+  } else if (action === "update_model") {
+    const modelUpdateList = Array.isArray(body.modelUpdateList) ? body.modelUpdateList : [];
+    if (!modelUpdateList.length || modelUpdateList.length > 50 || modelUpdateList.some((entry) => !entry || typeof entry !== "object"
+      || !/^\d+$/.test(String((entry as { modelId?: unknown }).modelId))
+      || ((entry as { weight?: unknown }).weight !== undefined && (!Number.isFinite(Number((entry as { weight?: unknown }).weight)) || Number((entry as { weight?: unknown }).weight) <= 0))
+      || ((entry as { dimension?: unknown }).dimension !== undefined && (() => {
+        const dimension = (entry as { dimension?: unknown }).dimension;
+        if (!dimension || typeof dimension !== "object") return true;
+        const values = dimension as { height?: unknown; length?: unknown; width?: unknown };
+        return ![values.height, values.length, values.width].every((value) => Number.isSafeInteger(Number(value)) && Number(value) > 0);
+      })()))) {
+      return Response.json({ error: "invalid_model_updates" }, { status: 400 });
+    }
+    payload = { item_id: itemId, model: modelUpdateList.map((entry) => {
+      const row = entry as { modelId: string | number; weight?: string | number; dimension?: { height: string | number; length: string | number; width: string | number } };
+      return { model_id: Number(row.modelId), ...(row.weight !== undefined ? { weight: Number(row.weight) } : {}),
+        ...(row.dimension ? { dimension: { package_height: Number(row.dimension.height), package_length: Number(row.dimension.length), package_width: Number(row.dimension.width) } } : {}) };
+    }) };
+    path = "/api/v2/product/update_model";
   } else if (action === "add_variant") {
     const tierName = typeof body.tierName === "string" ? body.tierName.trim() : "";
     const option = typeof body.option === "string" ? body.option.trim() : "";
@@ -130,6 +161,37 @@ export async function POST(request: Request) {
       model_list: models.map((model) => ({ tier_index: (model as { tierIndex: number[] }).tierIndex, model_id: Number((model as { modelId: string }).modelId) })),
     };
     path = "/api/v2/product/update_tier_variation";
+  } else if (action === "init_variant") {
+    const tierName = typeof body.tierName === "string" ? body.tierName.trim() : "";
+    const baseOption = typeof body.baseOption === "string" ? body.baseOption.trim() : "";
+    const option = typeof body.option === "string" ? body.option.trim() : "";
+    const baseModel = body.baseModel && typeof body.baseModel === "object" ? body.baseModel as Record<string, unknown> : null;
+    const basePrice = Number(baseModel?.price);
+    const baseWeight = Number(baseModel?.weight);
+    const baseStock = Array.isArray(baseModel?.sellerStock) ? baseModel.sellerStock : [];
+    const baseDimension = baseModel?.dimension && typeof baseModel.dimension === "object" ? baseModel.dimension as Record<string, unknown> : null;
+    const dimension = body.dimension && typeof body.dimension === "object" ? body.dimension as Record<string, unknown> : null;
+    const height = Number(dimension?.height); const length = Number(dimension?.length); const width = Number(dimension?.width);
+    if (!tierName || tierName.length > 20 || !baseOption || baseOption.length > 20 || !option || option.length > 20
+      || baseOption.toLowerCase() === option.toLowerCase() || !Number.isFinite(basePrice) || basePrice <= 0
+      || !Number.isFinite(baseWeight) || baseWeight <= 0 || !Array.isArray(baseStock) || !baseStock.length
+      || baseStock.some((entry) => !entry || typeof entry !== "object" || !Number.isSafeInteger(Number((entry as { stock?: unknown }).stock)) || Number((entry as { stock?: unknown }).stock) < 0)
+      || (baseDimension && ![baseDimension.height, baseDimension.length, baseDimension.width].every((value) => Number.isSafeInteger(Number(value)) && Number(value) > 0))
+      || !Number.isFinite(Number(body.price)) || Number(body.price) <= 0 || !Number.isSafeInteger(Number(body.stock)) || Number(body.stock) < 0
+      || !Number.isFinite(Number(body.weight)) || Number(body.weight) <= 0 || ![height, length, width].every((value) => Number.isSafeInteger(value) && value > 0)) {
+      return Response.json({ error: "invalid_initial_variant_request" }, { status: 400 });
+    }
+    const baseSku = typeof baseModel?.sku === "string" ? baseModel.sku.trim() : "";
+    const newSku = typeof body.modelSku === "string" ? body.modelSku.trim() : "";
+    payload = { item_id: itemId, tier_variation: [{ name: tierName, option_list: [{ option: baseOption }, { option }] }], model: [
+      { tier_index: [0], original_price: basePrice, model_sku: baseSku, seller_stock: baseStock.map((entry) => {
+        const row = entry as { stock: number; locationId?: string };
+        return { stock: Number(row.stock), ...(row.locationId ? { location_id: row.locationId } : {}) };
+      }), weight: baseWeight, ...(baseDimension ? { dimension: { package_height: Number(baseDimension.height), package_length: Number(baseDimension.length), package_width: Number(baseDimension.width) } } : {}) },
+      { tier_index: [1], original_price: Number(body.price), model_sku: newSku, seller_stock: [{ stock: Number(body.stock) }], weight: Number(body.weight),
+        dimension: { package_height: height, package_length: length, package_width: width } },
+    ] };
+    path = "/api/v2/product/init_tier_variation";
   } else {
     return Response.json({ error: "unsupported_product_action" }, { status: 400 });
   }

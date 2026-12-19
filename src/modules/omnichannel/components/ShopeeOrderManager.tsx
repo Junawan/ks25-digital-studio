@@ -191,6 +191,7 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
       const parameterPayload = await parameterResponse.json().catch(() => null) as { result?: { result_list?: Array<{ order_sn?: string; suggest_shipping_document_type?: string; selectable_shipping_document_type?: string[]; fail_message?: string }> }; error?: string; shopeeMessage?: string } | null;
       if (!parameterResponse.ok) throw new Error(parameterPayload?.shopeeMessage ?? parameterPayload?.error ?? "Pilihan format resi gagal dimuat.");
       const parameterByOrder = new Map((parameterPayload?.result?.result_list ?? []).map((row) => [String(row.order_sn ?? ""), row]));
+      const parameterFailures = (parameterPayload?.result?.result_list ?? []).filter((row) => row.fail_message);
       const documentOrders = records.flatMap((record) => {
         const parameter = parameterByOrder.get(record.orderSn);
         const documentType = parameter?.suggest_shipping_document_type ?? parameter?.selectable_shipping_document_type?.[0];
@@ -198,17 +199,30 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
       });
       if (!documentOrders.length) throw new Error(parameterPayload?.result?.result_list?.[0]?.fail_message ?? "Shopee belum menyediakan format resi untuk pesanan terpilih.");
       const createResponse = await request("create", documentOrders);
-      const createPayload = await createResponse.json().catch(() => null) as { error?: string; shopeeMessage?: string } | null;
+      const createPayload = await createResponse.json().catch(() => null) as { error?: string; shopeeMessage?: string; result?: { result_list?: Array<{ order_sn?: string; fail_error?: string; fail_message?: string }> } } | null;
       if (!createResponse.ok) throw new Error(createPayload?.shopeeMessage ?? createPayload?.error ?? "Pembuatan label gagal.");
-      const resultResponse = await request("result", documentOrders);
-      const resultPayload = await resultResponse.json().catch(() => null) as { result?: { result_list?: Array<{ status?: string; fail_message?: string }> }; error?: string; shopeeMessage?: string } | null;
-      if (!resultResponse.ok) throw new Error(resultPayload?.shopeeMessage ?? resultPayload?.error ?? "Status label gagal diperiksa.");
-      const statuses = resultPayload?.result?.result_list ?? [];
-      if (statuses.some((row) => row.status !== "READY")) {
-        toast.error(statuses.find((row) => row.status === "FAILED")?.fail_message ?? "Label masih diproses Shopee. Pilih pesanan yang sama dan coba lagi beberapa saat nanti.");
-        return;
+      const createFailures = createPayload?.result?.result_list?.filter((row) => row.fail_error || row.fail_message) ?? [];
+      if (createFailures.length === documentOrders.length) {
+        throw new Error(createFailures.map((row) => `${row.order_sn ?? "Pesanan"}: ${row.fail_message ?? row.fail_error}`).join("; "));
       }
-      const downloadResponse = await request("download", documentOrders);
+      let statuses: Array<{ order_sn?: string; status?: string; fail_message?: string }> = [];
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        const resultResponse = await request("result", documentOrders);
+        const resultPayload = await resultResponse.json().catch(() => null) as { result?: { result_list?: Array<{ order_sn?: string; status?: string; fail_message?: string }> }; error?: string; shopeeMessage?: string } | null;
+        if (!resultResponse.ok) throw new Error(resultPayload?.shopeeMessage ?? resultPayload?.error ?? "Status label gagal diperiksa.");
+        statuses = resultPayload?.result?.result_list ?? [];
+        if (statuses.length && statuses.every((row) => row.status === "READY" || row.status === "FAILED")) break;
+      }
+      const failedStatuses = statuses.filter((row) => row.status === "FAILED");
+      const readyCount = statuses.filter((row) => row.status === "READY").length;
+      if (readyCount === 0) {
+        const reason = failedStatuses.map((row) => row.fail_message).filter(Boolean).join("; ");
+        throw new Error(reason || "Shopee masih memproses label setelah menunggu. Coba muat ulang dan cetak lagi beberapa saat nanti.");
+      }
+      const readyOrderSns = new Set(statuses.filter((row) => row.status === "READY").map((row) => row.order_sn).filter((orderSn): orderSn is string => Boolean(orderSn)));
+      const ordersToDownload = readyOrderSns.size ? documentOrders.filter((order) => readyOrderSns.has(order.orderSn)) : documentOrders;
+      const downloadResponse = await request("download", ordersToDownload);
       if (!downloadResponse.ok) {
         const failure = await downloadResponse.json().catch(() => null) as { shopeeMessage?: string; error?: string } | null;
         throw new Error(failure?.shopeeMessage ?? failure?.error ?? "File label gagal diunduh.");
@@ -216,8 +230,8 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
       const blob = await downloadResponse.blob();
       const extension = (downloadResponse.headers.get("content-type") ?? "").includes("html") ? "html" : "pdf";
       const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a"); anchor.href = url; anchor.download = `shopee-resi-${Date.now()}.${extension}`; anchor.click(); URL.revokeObjectURL(url);
-      toast.success(`Label ${documentOrders.length} pesanan berhasil diunduh.`);
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = `shopee-resi-${Date.now()}.${extension}`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success(`Label berhasil diunduh untuk ${readyCount} pesanan${parameterFailures.length || failedStatuses.length ? `; ${parameterFailures.length + failedStatuses.length} pesanan tidak dapat dicetak` : ""}.`);
       setSelectedLabelOrderSns([]);
     } catch (labelError) { toast.error(labelError instanceof Error ? labelError.message : "Label gagal dibuat."); }
     finally { setPrintingLabels(false); }

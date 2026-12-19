@@ -29,6 +29,8 @@ function errorMessage(payload: { error?: string; shopeeError?: string; shopeeMes
   if (payload?.error === "shop_not_connected") return "Toko ini tidak terhubung pada mode yang dipilih.";
   if (payload?.error === "invalid_stock_list") return "Format stok tidak valid. Periksa jumlah dan lokasi stok.";
   if (payload?.error === "invalid_price_list") return "Harga harus lebih dari nol dan jumlah varian yang diubah maksimal 50.";
+  if (payload?.error === "invalid_initial_variant_request") return "Varian belum dapat dibuat. Pastikan produk memiliki satu model dasar dengan harga, stok, berat, dan dimensi yang lengkap.";
+  if (payload?.error === "invalid_model_updates") return "Berat atau ukuran paket varian tidak valid. Isi berat lebih dari 0 kg dan ukuran paket bilangan bulat lebih dari 0 cm.";
   return "Perubahan produk gagal disimpan.";
 }
 
@@ -49,7 +51,10 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
   const [description, setDescription] = useState("");
   const [itemStatus, setItemStatus] = useState("NORMAL");
   const [models, setModels] = useState<ProductModel[]>([]);
+  const [originalModels, setOriginalModels] = useState<ProductModel[]>([]);
   const [tiers, setTiers] = useState<ProductTier[]>([]);
+  const [newTierName, setNewTierName] = useState("Varian");
+  const [baseOption, setBaseOption] = useState("Standar");
   const [newOption, setNewOption] = useState("");
   const [newVariantPrice, setNewVariantPrice] = useState("");
   const [newVariantStock, setNewVariantStock] = useState("0");
@@ -84,9 +89,11 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
         setItemStatus(detail.status === "UNLIST" || detail.status === "NORMAL" ? detail.status : "UNCHANGED");
         setImageIds(detail.imageIds ?? []);
         setImageUrls(detail.imageUrls ?? []);
-        setModels(Array.isArray(payload.models) ? payload.models.map((model) => ({ ...model,
+        const loadedModels = Array.isArray(payload.models) ? payload.models.map((model) => ({ ...model,
           locations: model.locations?.length ? model.locations : [{ locationId: "", stock: model.stock ?? 0 }],
-        })) : []);
+        })) : [];
+        setModels(loadedModels);
+        setOriginalModels(loadedModels);
         setTiers(Array.isArray(payload.tiers) ? payload.tiers : []);
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Detail produk gagal dimuat.");
@@ -112,16 +119,32 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
     event.preventDefault();
     if (!user || !product || !itemName.trim() || models.length === 0) return;
     if (models.some((model) => model.price === null || !Number.isFinite(Number(model.price)) || Number(model.price) <= 0
+      || (model.weight !== null && (!Number.isFinite(model.weight) || model.weight <= 0))
+      || (model.dimension !== null && ![model.dimension.height, model.dimension.length, model.dimension.width].every((value) => Number.isSafeInteger(value) && value > 0))
       || !model.locations.length || model.locations.some((location) => !Number.isSafeInteger(Number(location.stock)) || Number(location.stock) < 0))) {
-      setError("Pastikan harga dan stok setiap varian sudah valid.");
+      setError("Pastikan harga, stok, berat, dan semua ukuran paket yang diisi memiliki nilai valid.");
       return;
     }
     setSaving(true);
     setError("");
     const completed: string[] = [];
     try {
-      await callManage("update_basic", { itemName: itemName.trim(), description, ...(itemStatus !== "UNCHANGED" ? { itemStatus } : {}), ...(imageIds.length ? { imageIds } : {}) });
+      const baseModel = tiers.length === 0 ? models[0] : null;
+      const originalBase = baseModel ? originalModels.find((model) => model.modelId === baseModel.modelId) : null;
+      const baseLogisticsChanged = Boolean(baseModel && originalBase && (baseModel.weight !== originalBase.weight || JSON.stringify(baseModel.dimension) !== JSON.stringify(originalBase.dimension)));
+      await callManage("update_basic", { itemName: itemName.trim(), description, ...(itemStatus !== "UNCHANGED" ? { itemStatus } : {}), ...(imageIds.length ? { imageIds } : {}),
+        ...(baseLogisticsChanged && baseModel?.weight !== null ? { weight: baseModel?.weight } : {}),
+        ...(baseLogisticsChanged && baseModel?.dimension ? { dimension: baseModel.dimension } : {}) });
       completed.push("Informasi produk");
+      const modelUpdates = (tiers.length === 0 ? [] : models).filter((model) => {
+        const original = originalModels.find((candidate) => candidate.modelId === model.modelId);
+        return original && (model.weight !== original.weight || JSON.stringify(model.dimension) !== JSON.stringify(original.dimension));
+      }).map((model) => ({ modelId: model.modelId, ...(model.weight !== null ? { weight: model.weight } : {}),
+        ...(model.dimension ? { dimension: model.dimension } : {}) }));
+      if (modelUpdates.length) {
+        await callManage("update_model", { modelUpdateList: modelUpdates });
+        completed.push("Berat dan dimensi varian");
+      }
       await callManage("update_price", { priceList: models.map((model) => ({ modelId: model.modelId, price: model.price })) });
       completed.push("Harga");
       await callManage("update_stock", { stockList: models.map((model) => ({ modelId: model.modelId,
@@ -138,6 +161,12 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
 
   function patchModel(modelId: string, patch: Partial<ProductModel>) {
     setModels((current) => current.map((model) => model.modelId === modelId ? { ...model, ...patch } : model));
+  }
+  function patchDimension(modelId: string, key: "height" | "length" | "width", value: number | null) {
+    setModels((current) => current.map((model) => model.modelId === modelId ? {
+      ...model,
+      dimension: { height: model.dimension?.height ?? 0, length: model.dimension?.length ?? 0, width: model.dimension?.width ?? 0, [key]: value ?? 0 },
+    } : model));
   }
   function patchLocation(modelId: string, index: number, stock: number) {
     setModels((current) => current.map((model) => model.modelId === modelId ? { ...model,
@@ -174,7 +203,11 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
   }
 
   async function addVariant() {
-    if (!user || !product || tiers.length !== 1 || !newOption.trim() || !models.length) return;
+    if (!user || !product || tiers.length > 1 || !newOption.trim() || !models.length) return;
+    if (tiers.length === 0 && (models.length !== 1 || !newTierName.trim() || !baseOption.trim())) {
+      setError("Produk tanpa varian harus memiliki satu model dasar. Isi nama tingkat varian dan nama opsi untuk produk saat ini.");
+      return;
+    }
     const price = Number(newVariantPrice);
     const stock = Number(newVariantStock);
     const weight = Number(newVariantWeight);
@@ -189,9 +222,14 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
     setSaving(true);
     setError("");
     try {
+      if (tiers.length === 0 && !window.confirm(`Shopee akan mengubah produk saat ini menjadi produk bervarian. Model yang ada akan menjadi opsi “${baseOption.trim()}”, lalu opsi “${newOption.trim()}” ditambahkan. Lanjutkan?`)) return;
       const response = await fetch("/api/omnichannel/shopee/products/manage", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
-        body: JSON.stringify({ action: "add_variant", shopId, environment, itemId: product.itemId,
+        body: JSON.stringify(tiers.length === 0 ? { action: "init_variant", shopId, environment, itemId: product.itemId,
+          tierName: newTierName.trim(), baseOption: baseOption.trim(), option: newOption.trim(),
+          baseModel: { modelId: models[0].modelId, sku: models[0].sku, price: models[0].price, weight: models[0].weight,
+            dimension: models[0].dimension, sellerStock: models[0].locations.map((location) => ({ locationId: location.locationId, stock: location.stock })) },
+          price, stock, modelSku: newVariantSku.trim(), weight, dimension: { height, length, width } } : { action: "add_variant", shopId, environment, itemId: product.itemId,
           tierName: tiers[0].name, options: tiers[0].options, option: newOption.trim(),
           existingModels: models.map((model) => ({ modelId: model.modelId, tierIndex: model.tierIndex })),
           tierIndex: [tiers[0].options.length], price, stock, modelSku: newVariantSku.trim(), weight,
@@ -200,7 +238,7 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
       });
       const payload = await response.json().catch(() => null) as { error?: string; shopeeError?: string; shopeeMessage?: string; requestId?: string } | null;
       if (!response.ok) throw new Error(errorMessage(payload));
-      toast.success("Opsi varian ditambahkan ke Shopee. Segarkan katalog untuk melihat model baru.");
+      toast.success(tiers.length === 0 ? "Struktur varian dan model baru berhasil dikirim ke Shopee. Segarkan katalog untuk memeriksa hasilnya." : "Opsi varian ditambahkan ke Shopee. Segarkan katalog untuk melihat model baru.");
       onSaved();
       onOpenChange(false);
     } catch (addError) { setError(addError instanceof Error ? addError.message : "Varian gagal ditambahkan."); }
@@ -223,16 +261,19 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
         </section>
         <section className="space-y-3 rounded-xl border p-4"><div><h3 className="font-semibold">Harga dan stok per varian</h3><p className="text-xs text-muted-foreground">Harga yang diubah adalah harga normal. Harga promosi dikelola terpisah pada menu promosi.</p></div>
           {models.map((model) => <div key={model.modelId} className="space-y-2 rounded-lg bg-muted/40 p-3"><p className="text-sm font-medium">{model.name}{model.sku ? ` · SKU ${model.sku}` : ""}</p>
-            <p className="text-xs text-muted-foreground">Berat {model.weight === null ? "tidak tersedia" : `${model.weight} kg`} · Dimensi {model.dimension ? `${model.dimension.length} × ${model.dimension.width} × ${model.dimension.height} cm` : "tidak tersedia"}. Ubah berat/dimensi belum disediakan API mitra untuk model yang sudah ada.</p>
+            <div className="grid gap-2 sm:grid-cols-4"><label className="block space-y-1 text-xs font-medium">Berat varian (kg)<input type="number" min="0.01" step="0.01" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={model.weight ?? ""} onChange={(event) => patchModel(model.modelId, { weight: event.target.value === "" ? null : Number(event.target.value) })} placeholder="Gunakan berat produk" /></label>
+              {(["length", "width", "height"] as const).map((key) => <label key={key} className="block space-y-1 text-xs font-medium">{key === "length" ? "Panjang" : key === "width" ? "Lebar" : "Tinggi"} paket (cm)<input type="number" min="1" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={model.dimension?.[key] ?? ""} onChange={(event) => patchDimension(model.modelId, key, event.target.value === "" ? null : Number(event.target.value))} placeholder="Gunakan dimensi produk" /></label>)}
+            </div>
             <label className="block space-y-1 text-xs font-medium">Harga normal (Rp)<input type="number" min="1" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={model.price ?? ""} onChange={(event) => patchModel(model.modelId, { price: Number(event.target.value) })} required /></label>
             {model.locations.map((location, index) => <label key={`${model.modelId}-${location.locationId}-${index}`} className="block space-y-1 text-xs font-medium">Stok penjual{location.locationId ? ` · lokasi ${location.locationId}` : ""}<input type="number" min="0" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={location.stock} onChange={(event) => patchLocation(model.modelId, index, Number(event.target.value))} required /></label>)}
           </div>)}
         </section>
-        {tiers.length === 1 && <section className="space-y-3 rounded-xl border p-4"><div><h3 className="font-semibold">Tambah opsi varian</h3><p className="text-xs text-muted-foreground">Menambahkan satu opsi pada tingkat “{tiers[0].name}”. Isi berat dan ukuran paket yang khusus untuk varian baru. Untuk produk dengan dua tingkat varian, perubahan belum tersedia di sini.</p></div>
+        {tiers.length <= 1 && <section className="space-y-3 rounded-xl border p-4"><div><h3 className="font-semibold">Tambah opsi varian</h3><p className="text-xs text-muted-foreground">{tiers.length === 0 ? "Produk belum memiliki varian. Model saat ini akan dipertahankan sebagai opsi pertama dan diubah menjadi produk dengan satu tingkat varian." : `Menambahkan satu opsi pada tingkat “${tiers[0].name}”. Produk dua tingkat belum dapat diubah dari form ini.`}</p></div>
+          {tiers.length === 0 && <div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1 text-xs font-medium">Nama tingkat varian<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newTierName} onChange={(event) => setNewTierName(event.target.value)} maxLength={20} placeholder="Contoh: Ukuran" /></label><label className="block space-y-1 text-xs font-medium">Nama opsi untuk produk saat ini<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={baseOption} onChange={(event) => setBaseOption(event.target.value)} maxLength={20} placeholder="Contoh: Reguler" /></label></div>}
           <label className="block space-y-1 text-xs font-medium">Nama opsi baru<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newOption} onChange={(event) => setNewOption(event.target.value)} maxLength={20} placeholder="Contoh: Merah" /></label>
           <div className="grid gap-3 sm:grid-cols-3"><label className="space-y-1 text-xs font-medium">Harga (Rp)<input type="number" min="1" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newVariantPrice} onChange={(event) => setNewVariantPrice(event.target.value)} /></label><label className="space-y-1 text-xs font-medium">Stok awal<input type="number" min="0" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newVariantStock} onChange={(event) => setNewVariantStock(event.target.value)} /></label><label className="space-y-1 text-xs font-medium">SKU varian<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newVariantSku} onChange={(event) => setNewVariantSku(event.target.value)} maxLength={100} /></label></div>
           <div className="grid gap-3 sm:grid-cols-4"><label className="space-y-1 text-xs font-medium">Berat (kg)<input type="number" min="0.01" step="0.01" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newVariantWeight} onChange={(event) => setNewVariantWeight(event.target.value)} /></label><label className="space-y-1 text-xs font-medium">Panjang (cm)<input type="number" min="1" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newVariantLength} onChange={(event) => setNewVariantLength(event.target.value)} /></label><label className="space-y-1 text-xs font-medium">Lebar (cm)<input type="number" min="1" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newVariantWidth} onChange={(event) => setNewVariantWidth(event.target.value)} /></label><label className="space-y-1 text-xs font-medium">Tinggi (cm)<input type="number" min="1" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newVariantHeight} onChange={(event) => setNewVariantHeight(event.target.value)} /></label></div>
-          <Button type="button" variant="outline" onClick={() => void addVariant()} disabled={saving || !newOption.trim() || !newVariantPrice || !newVariantWeight || !newVariantHeight || !newVariantLength || !newVariantWidth}>Tambah opsi ke Shopee</Button>
+          <Button type="button" variant="outline" onClick={() => void addVariant()} disabled={saving || (tiers.length === 0 && models.length !== 1) || !newOption.trim() || !newVariantPrice || !newVariantWeight || !newVariantHeight || !newVariantLength || !newVariantWidth}>Tambah opsi ke Shopee</Button>
         </section>}
         <p className="text-xs text-muted-foreground">Pembaruan dikirim melalui API Shopee dan dapat ditolak bila produk sedang dipromosikan, stok tertahan, atau izin aplikasi tidak mencakup pengelolaan produk.</p>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
