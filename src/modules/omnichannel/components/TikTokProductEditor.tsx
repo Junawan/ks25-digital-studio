@@ -69,8 +69,14 @@ export default function TikTokProductEditor({ open, onOpenChange, product, shopI
         body: JSON.stringify({ shopId, productId: product.productId, prices: priceUpdates, inventory: inventoryUpdates }),
         cache: "no-store",
       });
-      const payload = await response.json().catch(() => null) as { error?: string; providerCode?: string; requestId?: string } | null;
-      if (!response.ok) throw new Error(`${payload?.error ?? "Perubahan produk gagal."}${payload?.providerCode ? ` · ${payload.providerCode}` : ""}${payload?.requestId ? ` · ID ${payload.requestId}` : ""}`);
+      const payload = await response.json().catch(() => null) as { error?: string; providerCode?: string; providerMessage?: string; requestId?: string; partialApplied?: boolean } | null;
+      if (!response.ok) {
+        const detail = payload?.providerCode === "105005"
+          ? "Izin Product Modify (seller.product.write) belum aktif pada aplikasi atau belum disetujui saat toko diotorisasi. Aktifkan/ajukan izin itu di Partner Center, lalu minta toko mengotorisasi ulang."
+          : payload?.providerMessage || "Periksa izin aplikasi dan status produk di TikTok Shop.";
+        const partial = payload?.partialApplied ? " Harga mungkin sudah tersimpan sebelum pembaruan stok gagal; muat ulang katalog untuk memastikan." : "";
+        throw new Error(`${detail}${partial}${payload?.requestId ? ` · ID permintaan ${payload.requestId}` : ""}`);
+      }
       toast.success("Harga dan stok TikTok Shop berhasil diperbarui.");
       onSaved();
       onOpenChange(false);

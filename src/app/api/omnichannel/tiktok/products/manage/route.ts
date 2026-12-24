@@ -1,4 +1,4 @@
-import { apiResponse, callTikTokApi, ensureFreshToken, getCompanyId, listCompanyTokens } from "@/modules/omnichannel/tiktok/server";
+import { apiResponse, callTikTokApi, ensureFreshToken, getCompanyId, listCompanyTokens, TikTokApiError } from "@/modules/omnichannel/tiktok/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 type ApiPayload = { data?: { errors?: Array<{ code?: number | string; message?: string }> }; request_id?: string };
 
 export async function POST(request: Request) {
+  let pricesSaved = false;
   try {
     const companyId = await getCompanyId(request);
     const body = await request.json().catch(() => null) as {
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
       });
       if (result.data?.errors?.length) throw new Error(`tiktok_api_validation:${result.data.errors.map((error) => error.message ?? error.code ?? "price update failed").join("; ")}:${result.request_id ?? ""}`);
       results.prices = result.data ?? {};
+      pricesSaved = true;
     }
     if (inventory.length) {
       const bySku = new Map<string, Array<{ warehouse_id: string; quantity: number }>>();
@@ -73,8 +75,19 @@ export async function POST(request: Request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown";
     if (message === "unauthorized" || message === "workspace_unavailable") return apiResponse(message, message === "unauthorized" ? 401 : 403);
+    if (error instanceof TikTokApiError) {
+      return Response.json({
+        error: "tiktok_product_update_failed",
+        providerCode: error.providerCode,
+        providerMessage: error.message.slice(0, 500),
+        requestId: error.requestId,
+        partialApplied: pricesSaved,
+      }, { status: 502, headers: { "Cache-Control": "no-store" } });
+    }
     const [kind, code, requestId] = message.split(":");
-    return Response.json({ error: kind === "tiktok_api_validation" ? "tiktok_product_update_failed" : message.startsWith("tiktok_api:") ? "tiktok_product_update_failed" : "tiktok_product_update_failed",
-      providerCode: code ?? "unknown", requestId: requestId ?? "" }, { status: 502, headers: { "Cache-Control": "no-store" } });
+    const providerMessage = kind === "tiktok_api_validation" ? code : "TikTok Shop menolak perubahan. Periksa izin aplikasi dan coba lagi.";
+    return Response.json({ error: "tiktok_product_update_failed", providerCode: kind === "tiktok_api_validation" ? "validation" : code ?? "unknown",
+      providerMessage: providerMessage?.slice(0, 500) ?? "", requestId: kind === "tiktok_api_validation" ? requestId ?? "" : "", partialApplied: pricesSaved },
+      { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }

@@ -20,6 +20,17 @@ export interface TikTokTokenRecord {
   shops: TikTokShopRecord[];
 }
 
+export class TikTokApiError extends Error {
+  constructor(
+    message: string,
+    readonly providerCode: string,
+    readonly requestId: string,
+  ) {
+    super(message);
+    this.name = "TikTokApiError";
+  }
+}
+
 export function apiResponse(error: string, status: number) {
   return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -77,7 +88,11 @@ export async function callTikTokApi<T>(options: {
   const payload = await response.json().catch(() => null) as (T & { code?: number; message?: string; request_id?: string }) | null;
   if (!response.ok || !payload || payload.code !== 0) {
     const code = payload?.code === undefined ? "provider_error" : String(payload.code);
-    throw new Error(`tiktok_api:${code}:${payload?.request_id ?? ""}`);
+    throw new TikTokApiError(
+      typeof payload?.message === "string" ? payload.message : "TikTok Shop menolak permintaan ini.",
+      code,
+      typeof payload?.request_id === "string" ? payload.request_id : "",
+    );
   }
   return payload;
 }
