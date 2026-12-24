@@ -16,8 +16,18 @@ export default function ShopeeConnectButton({ disabled = false, environment = "s
     const status = params.get("shopee");
     if (!status) return;
     const connectedEnvironment = params.get("environment") === "live" ? "Live" : "Sandbox";
+    const reason = params.get("reason");
     if (status === "connected") toast.success(`Toko Shopee ${connectedEnvironment} berhasil dihubungkan.`);
-    else toast.error("Otorisasi Shopee belum berhasil. Coba lagi atau periksa konfigurasi callback.");
+    else {
+      const reasons: Record<string, string> = {
+        invalid_or_expired_state: "sesi otorisasi kedaluwarsa atau tidak cocok. Mulai hubungkan toko lagi dan selesaikan dalam 10 menit.",
+        authorization_incomplete: "Shopee tidak mengirim kode otorisasi atau ID toko yang diperlukan.",
+        invalid_shop: "ID toko yang dikirim Shopee tidak valid.",
+        token_exchange_failed: "Shopee menolak pertukaran kode otorisasi menjadi token. Periksa izin aplikasi dan callback di Open Platform.",
+        callback_failed: "callback aplikasi gagal menyimpan otorisasi. Coba lagi; jika berulang, periksa log deployment.",
+      };
+      toast.error(`Otorisasi Shopee gagal: ${reasons[reason ?? ""] ?? "alasan tidak diketahui"}`);
+    }
     params.delete("shopee");
     params.delete("reason");
     params.delete("environment");

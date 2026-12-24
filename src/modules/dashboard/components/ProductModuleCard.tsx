@@ -279,11 +279,11 @@ async function pinShortcut() {
         text-emerald-700
       "
     >
-      Stable
+      {isOmnichannel ? "Tersedia" : "Stable"}
     </Badge>
   )}
 
-  {(product.status === "beta" || isOmnichannel) && (
+  {product.status === "beta" && (
     <Badge
       variant="outline"
       className="
@@ -292,7 +292,7 @@ async function pinShortcut() {
         text-amber-700
       "
     >
-      {isOmnichannel ? "Dalam Pengembangan" : "🧪 Beta"}
+      🧪 Beta
     </Badge>
   )}
 

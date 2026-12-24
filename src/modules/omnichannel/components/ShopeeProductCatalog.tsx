@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoaderCircle, PackageSearch, Pencil, RefreshCw, Search } from "lucide-react";
+import { Check, LoaderCircle, PackageSearch, Pencil, RefreshCw, Search } from "lucide-react";
 import { useAuth } from "@/core/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
 import type { ShopeeEnvironment } from "../shopee/config";
 import ShopeeProductEditor from "./ShopeeProductEditor";
+import ShopeeBulkProductEditor from "./ShopeeBulkProductEditor";
 
 interface ShopeeProduct {
   itemId: string;
@@ -46,6 +47,8 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
   const [detailCount, setDetailCount] = useState(0);
   const [diagnostics, setDiagnostics] = useState<CatalogResponse["diagnostics"]>({ itemArrayKey: "none", responseTotalCount: null });
   const [editingProduct, setEditingProduct] = useState<ShopeeProduct | null>(null);
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const visibleProducts = products.filter((product) => status === "ALL" || product.status === status);
   const filteredProducts = visibleProducts.filter((product) => {
     const query = search.trim().toLowerCase();
@@ -53,6 +56,8 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
       || product.sku.toLowerCase().includes(query)
       || product.itemId.includes(query);
   });
+  const selectedProducts = products.filter((product) => selectedItemIds.includes(product.itemId));
+  const allVisibleSelected = filteredProducts.length > 0 && filteredProducts.every((product) => selectedItemIds.includes(product.itemId));
   const autoLoadStarted = useRef(false);
 
   const loadPage = useCallback(async (offset: number, append: boolean) => {
@@ -126,6 +131,27 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loaded && <>
         <p className="mt-3 text-sm font-medium">{totalCount} produk ditemukan di toko</p>
+        {filteredProducts.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={allVisibleSelected} onChange={(event) => {
+              if (event.target.checked) {
+                const next = [...new Set([...selectedItemIds, ...filteredProducts.map((product) => product.itemId)])];
+                if (next.length > 20) { setError("Pembaruan massal dibatasi maksimal 20 produk sekaligus. Kurangi pilihan terlebih dahulu."); return; }
+                setError(""); setSelectedItemIds(next);
+              } else {
+                const visibleIds = new Set(filteredProducts.map((product) => product.itemId));
+                setSelectedItemIds((current) => current.filter((itemId) => !visibleIds.has(itemId)));
+              }
+            }} />
+            Pilih produk yang tampil (maksimal 20 produk)
+          </label>
+          <div className="flex items-center gap-2">
+            {selectedItemIds.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedItemIds([])}>Hapus pilihan</Button>}
+            <Button type="button" size="sm" disabled={selectedProducts.length === 0} onClick={() => setBulkOpen(true)}>
+              <Check className="mr-1.5 h-4 w-4" /> Edit massal ({selectedProducts.length})
+            </Button>
+          </div>
+        </div>}
         {!products.length && listedCount > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Shopee mengembalikan {listedCount} ID produk, tetapi detail hanya tersedia untuk {detailCount}. Muat ulang katalog atau periksa koneksi {environment === "live" ? "Live" : "sandbox"}.</p>}
         {!products.length && listedCount === 0 && <div className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground"><p>API Shopee tidak mengembalikan produk untuk pilihan ini. Pastikan toko ini adalah toko yang diotorisasi pada lingkungan {environment === "live" ? "Live" : "sandbox"}.</p><p className="mt-2 text-xs">Diagnostik respons: daftar {diagnostics.itemArrayKey}; total dari API {diagnostics.responseTotalCount ?? "tidak dikirim"}; status diminta {status}; Shop ID {shopId}.</p></div>}
         {products.length > 0 && !visibleProducts.length && <p className="mt-2 rounded-lg bg-white px-3 py-3 text-sm text-muted-foreground">Tidak ada produk dengan status ini pada hasil katalog.</p>}
@@ -133,9 +159,17 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
         {filteredProducts.length > 0 && <ul className="mt-2 divide-y rounded-xl border bg-white">
           {filteredProducts.map((product) => (
             <li key={product.itemId} className="flex flex-wrap items-center justify-between gap-2 p-3">
-              <div className="min-w-0">
+              <div className="flex min-w-0 items-start gap-3">
+                <input aria-label={`Pilih ${product.name}`} className="mt-1" type="checkbox" checked={selectedItemIds.includes(product.itemId)} onChange={(event) => {
+                  if (event.target.checked) {
+                    if (selectedItemIds.length >= 20) { setError("Pembaruan massal dibatasi maksimal 20 produk sekaligus."); return; }
+                    setError(""); setSelectedItemIds((current) => [...new Set([...current, product.itemId])]);
+                  } else setSelectedItemIds((current) => current.filter((itemId) => itemId !== product.itemId));
+                }} />
+                <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{product.name}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">ID {product.itemId}{product.sku ? ` · SKU ${product.sku}` : ""} · {product.status}</p>
+                </div>
               </div>
               <div className="flex shrink-0 items-center gap-3 text-sm">
                 {product.price === null ? <p className="text-xs text-muted-foreground">Harga perlu dibaca dari varian</p> : <p className="font-semibold">{formatPrice.format(product.price)}</p>}
@@ -149,6 +183,7 @@ export default function ShopeeProductCatalog({ shopId, environment }: { shopId: 
         {hasNextPage && <Button type="button" variant="ghost" size="sm" onClick={() => void loadPage(nextOffset, true)} disabled={loading} className="mt-2">Muat halaman berikutnya</Button>}
       </>}
       <ShopeeProductEditor open={Boolean(editingProduct)} onOpenChange={(open) => { if (!open) setEditingProduct(null); }} product={editingProduct} shopId={shopId} environment={environment} onSaved={() => void loadPage(0, false)} />
+      <ShopeeBulkProductEditor open={bulkOpen} onOpenChange={setBulkOpen} products={selectedProducts} shopId={shopId} environment={environment} onSaved={() => { setSelectedItemIds([]); void loadPage(0, false); }} />
     </div>
   );
 }

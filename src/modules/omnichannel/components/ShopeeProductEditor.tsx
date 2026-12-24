@@ -53,6 +53,7 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
   const [models, setModels] = useState<ProductModel[]>([]);
   const [originalModels, setOriginalModels] = useState<ProductModel[]>([]);
   const [tiers, setTiers] = useState<ProductTier[]>([]);
+  const [originalTiers, setOriginalTiers] = useState<ProductTier[]>([]);
   const [newTierName, setNewTierName] = useState("Varian");
   const [baseOption, setBaseOption] = useState("Standar");
   const [newOption, setNewOption] = useState("");
@@ -95,6 +96,7 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
         setModels(loadedModels);
         setOriginalModels(loadedModels);
         setTiers(Array.isArray(payload.tiers) ? payload.tiers : []);
+        setOriginalTiers(Array.isArray(payload.tiers) ? payload.tiers : []);
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Detail produk gagal dimuat.");
       } finally { if (!cancelled) setLoading(false); }
@@ -171,6 +173,38 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
   function patchLocation(modelId: string, index: number, stock: number) {
     setModels((current) => current.map((model) => model.modelId === modelId ? { ...model,
       locations: model.locations.map((location, locationIndex) => locationIndex === index ? { ...location, stock } : location) } : model));
+  }
+
+  async function saveVariationNames() {
+    if (!user || !product || !tiers.length || JSON.stringify(tiers) === JSON.stringify(originalTiers)) return;
+    if (tiers.some((tier) => !tier.name.trim() || tier.name.trim().length > 20 || !tier.options.length || tier.options.length > 20
+      || tier.options.some((option) => !option.trim() || option.trim().length > 20)
+      || new Set(tier.options.map((option) => option.trim().toLowerCase())).size !== tier.options.length)
+      || models.some((model) => model.tierIndex.length !== tiers.length || model.tierIndex.some((index, tierIndex) => index < 0 || index >= tiers[tierIndex].options.length))) {
+      setError("Pastikan nama tingkat dan setiap opsi varian terisi, tidak duplikat, maksimal 20 karakter, dan semua model masih memiliki opsi.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await callManage("update_variation_names", {
+        tierVariations: tiers,
+        modelList: models.map((model) => ({ modelId: model.modelId, tierIndex: model.tierIndex })),
+      });
+      setOriginalTiers(tiers.map((tier) => ({ ...tier, options: [...tier.options] })));
+      setModels((current) => current.map((model) => ({ ...model, name: model.tierIndex.map((index, tierIndex) => tiers[tierIndex]?.options[index] ?? "").join(" / ") })));
+      toast.success("Nama tingkat dan opsi varian berhasil diperbarui di Shopee.");
+      onSaved();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Nama varian gagal diperbarui.");
+    } finally { setSaving(false); }
+  }
+
+  function patchTier(tierIndex: number, patch: Partial<ProductTier>) {
+    setTiers((current) => current.map((tier, index) => index === tierIndex ? { ...tier, ...patch } : tier));
+  }
+  function patchTierOption(tierIndex: number, optionIndex: number, value: string) {
+    setTiers((current) => current.map((tier, index) => index === tierIndex ? { ...tier, options: tier.options.map((option, currentOptionIndex) => currentOptionIndex === optionIndex ? value : option) } : tier));
   }
 
   async function uploadImages(files: FileList | null) {
@@ -268,6 +302,12 @@ export default function ShopeeProductEditor({ open, onOpenChange, product, shopI
             {model.locations.map((location, index) => <label key={`${model.modelId}-${location.locationId}-${index}`} className="block space-y-1 text-xs font-medium">Stok penjual{location.locationId ? ` · lokasi ${location.locationId}` : ""}<input type="number" min="0" step="1" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={location.stock} onChange={(event) => patchLocation(model.modelId, index, Number(event.target.value))} required /></label>)}
           </div>)}
         </section>
+        {tiers.length > 0 && <section className="space-y-3 rounded-xl border p-4"><div><h3 className="font-semibold">Nama varian</h3><p className="text-xs text-muted-foreground">Ubah nama tingkat atau opsi tanpa mengubah harga, stok, SKU, dan model yang sudah terhubung.</p></div>
+          {tiers.map((tier, tierIndex) => <div key={`tier-${tierIndex}`} className="space-y-2 rounded-lg bg-muted/40 p-3"><label className="block space-y-1 text-xs font-medium">Nama tingkat varian<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={tier.name} onChange={(event) => patchTier(tierIndex, { name: event.target.value })} maxLength={20} /></label>
+            <div className="grid gap-2 sm:grid-cols-2">{tier.options.map((option, optionIndex) => <label key={`${tierIndex}-${optionIndex}`} className="block space-y-1 text-xs font-medium">Opsi {optionIndex + 1}<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={option} onChange={(event) => patchTierOption(tierIndex, optionIndex, event.target.value)} maxLength={20} /></label>)}</div>
+          </div>)}
+          <Button type="button" variant="outline" onClick={() => void saveVariationNames()} disabled={saving || JSON.stringify(tiers) === JSON.stringify(originalTiers)}>{saving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}Simpan nama varian</Button>
+        </section>}
         {tiers.length <= 1 && <section className="space-y-3 rounded-xl border p-4"><div><h3 className="font-semibold">Tambah opsi varian</h3><p className="text-xs text-muted-foreground">{tiers.length === 0 ? "Produk belum memiliki varian. Model saat ini akan dipertahankan sebagai opsi pertama dan diubah menjadi produk dengan satu tingkat varian." : `Menambahkan satu opsi pada tingkat “${tiers[0].name}”. Produk dua tingkat belum dapat diubah dari form ini.`}</p></div>
           {tiers.length === 0 && <div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1 text-xs font-medium">Nama tingkat varian<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newTierName} onChange={(event) => setNewTierName(event.target.value)} maxLength={20} placeholder="Contoh: Ukuran" /></label><label className="block space-y-1 text-xs font-medium">Nama opsi untuk produk saat ini<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={baseOption} onChange={(event) => setBaseOption(event.target.value)} maxLength={20} placeholder="Contoh: Reguler" /></label></div>}
           <label className="block space-y-1 text-xs font-medium">Nama opsi baru<input className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={newOption} onChange={(event) => setNewOption(event.target.value)} maxLength={20} placeholder="Contoh: Merah" /></label>

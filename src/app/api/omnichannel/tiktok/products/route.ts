@@ -7,6 +7,9 @@ interface ProductSearchResponse {
   data?: { products?: Array<Record<string, unknown>>; total_count?: number; next_page_token?: string };
   request_id?: string;
 }
+interface InventorySearchResponse {
+  data?: { inventory?: Array<{ product_id?: string; skus?: Array<{ id?: string; warehouse_inventory?: Array<{ warehouse_id?: string; available_quantity?: number }> }> }> };
+}
 
 export async function POST(request: Request) {
   try {
@@ -30,6 +33,30 @@ export async function POST(request: Request) {
     if (typeof body.pageToken === "string" && body.pageToken) query.page_token = body.pageToken;
     const result = await callTikTokApi<ProductSearchResponse>({ path, accessToken: owner.accessToken, shopCipher: shop.cipher, query, body: searchBody });
     const products = Array.isArray(result.data?.products) ? result.data.products : [];
+    const inventoryBySku = new Map<string, Array<{ warehouseId: string; quantity: number }>>();
+    let inventoryLookupAvailable = products.length === 0;
+    if (products.length) {
+      try {
+        const inventoryResult = await callTikTokApi<InventorySearchResponse>({
+          path: "/product/202309/inventory/search",
+          accessToken: owner.accessToken,
+          shopCipher: shop.cipher,
+          body: { product_ids: products.map((product) => String(product.id ?? "")).filter(Boolean) },
+        });
+        inventoryLookupAvailable = true;
+        for (const productInventory of inventoryResult.data?.inventory ?? []) {
+          for (const sku of productInventory.skus ?? []) {
+            if (!sku.id) continue;
+            inventoryBySku.set(sku.id, (sku.warehouse_inventory ?? []).flatMap((warehouse) => warehouse.warehouse_id ? [{
+              warehouseId: warehouse.warehouse_id,
+              quantity: Number(warehouse.available_quantity ?? 0),
+            }] : []));
+          }
+        }
+      } catch {
+        inventoryLookupAvailable = false;
+      }
+    }
     return Response.json({
       products: products.map((product) => ({
         productId: String(product.id ?? ""),
@@ -37,9 +64,11 @@ export async function POST(request: Request) {
         status: String(product.status ?? ""),
         skus: Array.isArray(product.skus) ? product.skus.map((sku) => {
           const item = sku as Record<string, unknown>;
-          return { id: String(item.id ?? ""), sellerSku: String(item.seller_sku ?? ""),
+          const id = String(item.id ?? "");
+          return { id, sellerSku: String(item.seller_sku ?? ""),
             price: item.price && typeof item.price === "object" ? (item.price as Record<string, unknown>).amount ?? null : null,
-            stock: Array.isArray(item.inventory) ? (item.inventory as Array<Record<string, unknown>>).reduce((sum, inventory) => sum + (Number(inventory.quantity) || 0), 0) : null };
+            stock: Array.isArray(item.inventory) ? (item.inventory as Array<Record<string, unknown>>).reduce((sum, inventory) => sum + (Number(inventory.quantity) || 0), 0) : null,
+            inventory: inventoryBySku.get(id) ?? [] };
         }) : [],
         createTime: product.create_time ?? null,
         updateTime: product.update_time ?? null,
@@ -47,6 +76,7 @@ export async function POST(request: Request) {
       totalCount: Number(result.data?.total_count ?? products.length),
       nextPageToken: typeof result.data?.next_page_token === "string" ? result.data.next_page_token : "",
       requestId: result.request_id ?? "",
+      inventoryLookupAvailable,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown";

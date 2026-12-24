@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     shopId?: unknown; environment?: unknown; itemId?: unknown; action?: unknown;
     itemName?: unknown; description?: unknown; itemStatus?: unknown; imageIds?: unknown; priceList?: unknown; stockList?: unknown;
     modelUpdateList?: unknown;
+    tierVariations?: unknown; modelList?: unknown;
     tierName?: unknown; option?: unknown; options?: unknown; existingModels?: unknown; tierIndex?: unknown; price?: unknown; stock?: unknown; modelSku?: unknown; weight?: unknown; dimension?: unknown; baseOption?: unknown; baseModel?: unknown;
   }) | null;
   if (!body) return Response.json({ error: "invalid_request_body" }, { status: 400 });
@@ -129,6 +130,25 @@ export async function POST(request: Request) {
         ...(row.dimension ? { dimension: { package_height: Number(row.dimension.height), package_length: Number(row.dimension.length), package_width: Number(row.dimension.width) } } : {}) };
     }) };
     path = "/api/v2/product/update_model";
+  } else if (action === "update_variation_names") {
+    const tierVariations = Array.isArray(body.tierVariations) ? body.tierVariations : [];
+    const modelList = Array.isArray(body.modelList) ? body.modelList : [];
+    if (tierVariations.length < 1 || tierVariations.length > 2 || tierVariations.some((entry) => !entry || typeof entry !== "object"
+      || typeof (entry as { name?: unknown }).name !== "string" || !(entry as { name: string }).name.trim() || (entry as { name: string }).name.trim().length > 20
+      || !Array.isArray((entry as { options?: unknown }).options) || !(entry as { options: unknown[] }).options.length || (entry as { options: unknown[] }).options.length > 20
+      || (entry as { options: unknown[] }).options.some((option) => typeof option !== "string" || !option.trim() || option.trim().length > 20)
+      || new Set((entry as { options: string[] }).options.map((option) => option.trim().toLowerCase())).size !== (entry as { options: string[] }).options.length)
+      || modelList.length < 1 || modelList.length > 50 || modelList.some((entry) => !entry || typeof entry !== "object"
+        || !/^\d+$/.test(String((entry as { modelId?: unknown }).modelId)) || !Array.isArray((entry as { tierIndex?: unknown }).tierIndex)
+        || (entry as { tierIndex: unknown[] }).tierIndex.length !== tierVariations.length
+        || (entry as { tierIndex: unknown[] }).tierIndex.some((index, tier) => !Number.isSafeInteger(Number(index)) || Number(index) < 0 || Number(index) >= (tierVariations[tier] as { options: unknown[] }).options.length))) {
+      return Response.json({ error: "invalid_variation_names" }, { status: 400 });
+    }
+    payload = { item_id: itemId,
+      tier_variation: tierVariations.map((entry) => ({ name: (entry as { name: string }).name.trim(), option_list: (entry as { options: string[] }).options.map((option) => ({ option: option.trim() })) })),
+      model_list: modelList.map((entry) => ({ model_id: Number((entry as { modelId: string | number }).modelId), tier_index: (entry as { tierIndex: number[] }).tierIndex.map(Number) })),
+    };
+    path = "/api/v2/product/update_tier_variation";
   } else if (action === "add_variant") {
     const tierName = typeof body.tierName === "string" ? body.tierName.trim() : "";
     const option = typeof body.option === "string" ? body.option.trim() : "";

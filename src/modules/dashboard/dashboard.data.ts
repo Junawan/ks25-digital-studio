@@ -613,18 +613,22 @@ export const dashboardProducts: DashboardProduct[] = [
   name: "KS25 Omnichannel",
 
   description:
-    "Ruang kerja untuk mengelola toko, katalog produk, dan operasional marketplace.",
+    "Hubungkan toko Shopee dan TikTok Shop, pantau katalog, serta kelola harga dan stok produk.",
 
   longDescription:
-    "KS25 Omnichannel dirancang sebagai satu ruang kerja untuk menghubungkan toko marketplace, memantau katalog produk, dan menyatukan operasional penjualan. Pengembangan dimulai dari koneksi Shopee dan akan dilanjutkan bertahap ke kanal serta alur kerja lainnya.",
+    "KS25 Omnichannel menghubungkan toko Shopee dan TikTok Shop melalui otorisasi resmi pemilik toko. Penjual dapat memeriksa status koneksi dan membaca katalog marketplace dalam satu ruang kerja. Untuk TikTok Shop, modul menampilkan produk, SKU, harga, stok, dan status, serta menyediakan pembaruan harga SKU dan jumlah stok per gudang. Untuk Shopee, modul mendukung pembacaan serta pengelolaan produk, pesanan, dan promosi sesuai cakupan API dan izin toko.",
 
-  version: "Dalam Pengembangan",
+  version: "Versi 1.0.0",
 
   image: "/images/modules/store2.png",
 
   heroImage: "/images/modules/store2.png",
 
-  screenshots: [],
+  screenshots: [
+    "/images/modules/omnichannel/tiktok-katalog.png",
+    "/images/modules/omnichannel/koneksi-kanal.png",
+    "/images/modules/omnichannel/pesanan-marketplace.png",
+  ],
 
   logo: "/images/modules/store2.png",
 
@@ -637,9 +641,10 @@ export const dashboardProducts: DashboardProduct[] = [
   route: "/omnichannel",
 
   features: [
-    { icon: "🏪", title: "Koneksi Toko", description: "Hubungkan toko marketplace yang didukung ke ruang kerja KS25." },
-    { icon: "🛍️", title: "Katalog Produk", description: "Pantau produk dari kanal yang terhubung dalam satu tampilan." },
-    { icon: "🔄", title: "Operasional Terpadu", description: "Satukan alur produk dan pesanan marketplace secara bertahap." },
+    { icon: "🏪", title: "Otorisasi toko", description: "Hubungkan akun penjual Shopee atau TikTok Shop dan lihat status toko yang telah diotorisasi." },
+    { icon: "🛍️", title: "Katalog marketplace", description: "Baca produk, SKU, harga, stok, dan status langsung dari toko yang terhubung." },
+    { icon: "🔄", title: "Pembaruan produk TikTok", description: "Ubah harga SKU dan stok berdasarkan gudang melalui API TikTok Shop." },
+    { icon: "📦", title: "Pesanan dan promosi Shopee", description: "Lihat pesanan dan akses pengelolaan promosi Shopee sesuai cakupan API yang diberikan." },
   ],
 
   workflows: [],
@@ -648,7 +653,7 @@ export const dashboardProducts: DashboardProduct[] = [
 
   faq: [],
 
-  status: "beta",
+  status: "stable",
 
 },
 
