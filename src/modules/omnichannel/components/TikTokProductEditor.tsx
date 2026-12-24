@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/core/providers/AuthProvider";
@@ -19,6 +19,7 @@ interface TikTokProduct { productId: string; title: string; skus: TikTokSku[] }
 function inventoryKey(skuId: string, warehouseId: string) { return `${skuId}:${warehouseId}`; }
 function priceNumber(value: unknown) {
   const amount = value && typeof value === "object" ? (value as Record<string, unknown>).amount : value;
+  if (amount === null || amount === undefined || amount === "") return null;
   const parsed = Number(amount);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -41,10 +42,45 @@ export default function TikTokProductEditor({ open, onOpenChange, product, shopI
 }) {
   const { user } = useAuth();
   const [prices, setPrices] = useState<Record<string, string>>(() => initialPrices(product));
+  const [originalPrices, setOriginalPrices] = useState<Record<string, number | null>>(() => Object.fromEntries((product?.skus ?? []).map((sku) => [sku.id, priceNumber(sku.price)])));
   const [stock, setStock] = useState<Record<string, string>>(() => initialStock(product));
+  const [loadingDetails, setLoadingDetails] = useState(false);
   const [saving, setSaving] = useState(false);
-  const originalPrices = Object.fromEntries((product?.skus ?? []).map((sku) => [sku.id, priceNumber(sku.price)]));
   const originalStock = Object.fromEntries((product?.skus ?? []).flatMap((sku) => sku.inventory.map((row) => [inventoryKey(sku.id, row.warehouseId), row.quantity])));
+
+  useEffect(() => {
+    if (!open || !user || !product) return;
+    let cancelled = false;
+    setLoadingDetails(true);
+    void (async () => {
+      try {
+        const response = await fetch("/api/omnichannel/tiktok/products/detail", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+          body: JSON.stringify({ shopId, productId: product.productId }),
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => null) as { skus?: Array<{ id?: string; price?: unknown }>; providerCode?: string; requestId?: string } | null;
+        if (!response.ok || !Array.isArray(payload?.skus)) throw new Error(`Detail harga produk gagal dimuat${payload?.providerCode ? ` · ${payload.providerCode}` : ""}${payload?.requestId ? ` · ID ${payload.requestId}` : ""}.`);
+        if (cancelled) return;
+        const values = Object.fromEntries(payload.skus.flatMap((sku) => {
+          if (typeof sku.id !== "string") return [];
+          return [[sku.id, priceNumber(sku.price)]];
+        }));
+        setOriginalPrices(values);
+        setPrices(Object.fromEntries(Object.entries(values).map(([id, amount]) => [id, amount === null ? "" : String(amount)])));
+      } catch (error) {
+        if (!cancelled) {
+          setOriginalPrices(Object.fromEntries((product.skus ?? []).map((sku) => [sku.id, null])));
+          setPrices(Object.fromEntries((product.skus ?? []).map((sku) => [sku.id, ""])));
+          toast.error(error instanceof Error ? error.message : "Detail harga TikTok gagal dimuat.");
+        }
+      } finally {
+        if (!cancelled) setLoadingDetails(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [open, product, shopId, user]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,11 +128,12 @@ export default function TikTokProductEditor({ open, onOpenChange, product, shopI
         <DialogDescription>{product?.title} · ID {product?.productId}. Perubahan akan dikirim ke toko yang dipilih.</DialogDescription>
       </DialogHeader>
       <form onSubmit={(event) => void submit(event)} className="space-y-3">
+        {loadingDetails && <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">Mengambil harga terbaru dari TikTok Shop…</p>}
         {!product?.skus.length && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">TikTok Shop tidak mengembalikan SKU yang dapat diedit untuk produk ini.</p>}
         {product?.skus.map((sku, index) => <section key={sku.id} className="space-y-2 rounded-xl border p-3">
           <p className="text-sm font-semibold">{sku.sellerSku || `SKU ${index + 1}`} · {sku.id}</p>
           <label className="block space-y-1 text-xs font-medium">Harga (IDR)
-            <input type="number" min="1" step="1" required value={prices[sku.id] ?? ""} onChange={(event) => setPrices((current) => ({ ...current, [sku.id]: event.target.value }))} className="h-9 w-full rounded-md border bg-background px-3 text-sm" />
+            <input type="number" min="1" step="1" required disabled={loadingDetails} placeholder={loadingDetails ? "Memuat…" : "Harga belum tersedia"} value={prices[sku.id] ?? ""} onChange={(event) => setPrices((current) => ({ ...current, [sku.id]: event.target.value }))} className="h-9 w-full rounded-md border bg-background px-3 text-sm" />
           </label>
           {sku.inventory.length ? sku.inventory.map((row) => {
             const key = inventoryKey(sku.id, row.warehouseId);
@@ -108,7 +145,7 @@ export default function TikTokProductEditor({ open, onOpenChange, product, shopI
         <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">Harga dan stok hanya dapat disimpan jika aplikasi memiliki cakupan Product Modify dan produk memenuhi aturan TikTok Shop. Stok diperbarui per gudang; promo aktif, pesanan terkunci, atau gudang yang tidak tersedia dapat membuat TikTok menolak perubahan.</p>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>Tutup</Button>
-          <Button type="submit" disabled={saving || !product?.skus.length}>{saving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}{saving ? "Menyimpan…" : "Simpan perubahan"}</Button>
+          <Button type="submit" disabled={saving || loadingDetails || !product?.skus.length}>{saving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}{saving ? "Menyimpan…" : "Simpan perubahan"}</Button>
         </DialogFooter>
       </form>
     </DialogContent>
