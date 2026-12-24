@@ -19,9 +19,10 @@ interface TokenResponse {
   };
 }
 
-function redirectToModule(status: string) {
+function redirectToModule(status: string, reason?: string) {
   const url = new URL("/omnichannel", process.env.NEXT_PUBLIC_APP_URL || "https://www.ks25studio.web.id");
   url.searchParams.set("tiktok", status);
+  if (reason && /^[a-z0-9_-]{1,40}$/i.test(reason)) url.searchParams.set("tiktok_reason", reason);
   return new Response(null, {
     status: 303,
     headers: {
@@ -37,12 +38,13 @@ export async function GET(request: Request) {
   const code = callbackUrl.searchParams.get("code") ?? callbackUrl.searchParams.get("auth_code");
   const state = callbackUrl.searchParams.get("state");
   const providerError = callbackUrl.searchParams.get("error");
-  if (providerError || !code || code.length > 4096 || !state || state.length > 4096) return redirectToModule("failed");
+  if (providerError) return redirectToModule("provider_denied");
+  if (!code || code.length > 4096 || !state || state.length > 4096) return redirectToModule("callback_incomplete");
 
   const config = getTikTokShopConfig();
   if (!config) return redirectToModule("setup");
   if (callbackUrl.origin + callbackUrl.pathname !== config.redirectUri.replace(/\/$/, "")) {
-    return redirectToModule("failed");
+    return redirectToModule("redirect_mismatch");
   }
   const db = getAdminDb();
   const stateHash = createHash("sha256").update(state).digest("hex");
@@ -73,7 +75,8 @@ export async function GET(request: Request) {
     const token = payload?.data;
     if (!response.ok || payload?.code !== 0 || !token
       || token.user_type !== 0 || !token.access_token || !token.refresh_token || !token.open_id) {
-      return redirectToModule("token_failed");
+      const reason = payload?.code === undefined ? "no_provider_code" : `provider_code_${String(payload.code).replace(/[^0-9]/g, "").slice(0, 12) || "unknown"}`;
+      return redirectToModule("token_failed", reason);
     }
 
     const activeSession = session as { userId: string; companyId: string } | null;
