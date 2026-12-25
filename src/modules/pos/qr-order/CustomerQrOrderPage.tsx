@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { ShoppingCart, Plus, Minus, Trash2, Store } from "lucide-react";
+import { ShoppingCart, Plus, Minus, Trash2, Store, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -75,6 +75,7 @@ export default function CustomerQrOrderPage({ companyId }: { companyId: string }
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null);
+  const [productSearch, setProductSearch] = useState("");
 
   useEffect(() => {
     if (!orderResult?.orderId) return;
@@ -117,6 +118,12 @@ export default function CustomerQrOrderPage({ companyId }: { companyId: string }
 
   const cartQuantity = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartTotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
+  const filteredProducts = useMemo(() => {
+    const query = productSearch.trim().toLocaleLowerCase("id-ID");
+    if (!query) return menu?.products ?? [];
+    return (menu?.products ?? []).filter((product) => product.name.toLocaleLowerCase("id-ID").includes(query)
+      || product.variants.some((variant) => variant.name.toLocaleLowerCase("id-ID").includes(query)));
+  }, [menu?.products, productSearch]);
 
   function addProduct(product: MenuProduct) {
     const variant = product.variants.find((item) => item.variantId === selectedVariants[product.productId]) ?? product.variants[0];
@@ -195,8 +202,14 @@ export default function CustomerQrOrderPage({ companyId }: { companyId: string }
         <p className="mt-2 break-words text-sm">{menuError}</p>
         <Button className="mt-4" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>Coba lagi</Button>
       </Card> : !menu?.products.length ? <Card className="p-10 text-center text-sm text-muted-foreground">Belum ada produk yang tersedia.</Card> : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {menu.products.map((product) => {
+        <div className="space-y-4">
+          <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input aria-label="Cari produk" placeholder="Cari produk atau varian..." value={productSearch} onChange={(event) => setProductSearch(event.target.value)} className="h-11 pl-9 pr-10" />
+            {productSearch && <Button type="button" variant="ghost" size="icon-sm" aria-label="Hapus pencarian" className="absolute right-1 top-1/2 -translate-y-1/2" onClick={() => setProductSearch("")}><X className="h-4 w-4" /></Button>}
+          </div>
+          {filteredProducts.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {filteredProducts.map((product) => {
             const selected = product.variants.find((variant) => variant.variantId === selectedVariants[product.productId]) ?? product.variants[0];
             return <Card key={product.productId} className="overflow-hidden">
               <div className="relative aspect-square bg-muted">
@@ -213,6 +226,7 @@ export default function CustomerQrOrderPage({ companyId }: { companyId: string }
               </div>
             </Card>;
           })}
+          </div> : <Card className="p-8 text-center"><p className="font-medium">Produk tidak ditemukan</p><p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain.</p></Card>}
         </div>
       )}
 
