@@ -625,9 +625,9 @@ export const dashboardProducts: DashboardProduct[] = [
   heroImage: "/images/modules/store2.png",
 
   screenshots: [
-    "/images/modules/omnichannel/tiktok-katalog.png",
-    "/images/modules/omnichannel/koneksi-kanal.png",
-    "/images/modules/omnichannel/pesanan-marketplace.png",
+      "/images/modules/omnichannel/detail-koneksi.png",
+      "/images/modules/omnichannel/detail-katalog.png",
+      "/images/modules/omnichannel/detail-harga-stok.png",
   ],
 
   logo: "/images/modules/store2.png",
