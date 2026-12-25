@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { Timestamp } from "firebase-admin/firestore";
+import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
 import { getAdminDb } from "@/core/firebase/admin";
 import { verifyFirebaseIdToken } from "@/core/firebase/verifyIdToken";
 import { getShopeeEnvironmentConfig, type ShopeeEnvironment } from "@/modules/omnichannel/shopee/config";
@@ -11,13 +11,49 @@ type ShopToken = {
   accessTokenExpiresAt?: Timestamp; shopName?: string; updatedAt?: Timestamp;
 };
 
+type ShopeeConfig = { partnerId: string; partnerKey: string; apiHost: string };
+
 function sign(partnerId: string, path: string, timestamp: number, partnerKey: string, accessToken: string, shopId: string) {
   return createHmac("sha256", partnerKey).update(`${partnerId}${path}${timestamp}${accessToken}${shopId}`).digest("hex");
 }
 
-async function resolveShopName(token: ShopToken, environment: ShopeeEnvironment) {
-  const config = getShopeeEnvironmentConfig(environment);
-  if (!config) return "";
+async function refreshShopToken(token: ShopToken, config: ShopeeConfig) {
+  const path = "/api/v2/auth/access_token/get";
+  const timestamp = Math.floor(Date.now() / 1000);
+  const url = new URL(path, config.apiHost);
+  url.searchParams.set("partner_id", config.partnerId);
+  url.searchParams.set("timestamp", String(timestamp));
+  url.searchParams.set("sign", createHmac("sha256", config.partnerKey).update(`${config.partnerId}${path}${timestamp}`).digest("hex"));
+  try {
+    const response = await fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ partner_id: Number(config.partnerId), shop_id: token.shopId, refresh_token: token.refreshToken }),
+      cache: "no-store", signal: AbortSignal.timeout(8000),
+    });
+    const payload = await response.json().catch(() => null) as { access_token?: unknown; refresh_token?: unknown; expire_in?: unknown } | null;
+    if (!response.ok || typeof payload?.access_token !== "string" || typeof payload.refresh_token !== "string") return null;
+    return {
+      ...token,
+      accessToken: payload.access_token,
+      refreshToken: payload.refresh_token,
+      accessTokenExpiresAt: Timestamp.fromMillis(Date.now() + (typeof payload.expire_in === "number" ? payload.expire_in : 14_400) * 1000),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function resolveShopName(token: ShopToken, environment: ShopeeEnvironment, tokenRef: DocumentReference) {
+  const environmentConfig = getShopeeEnvironmentConfig(environment);
+  if (!environmentConfig) return "";
+  const config: ShopeeConfig = environmentConfig;
+  if (token.accessTokenExpiresAt && token.accessTokenExpiresAt.toMillis() <= Date.now() + 60_000) {
+    const refreshed = await refreshShopToken(token, config);
+    if (refreshed) {
+      token = refreshed;
+      await tokenRef.set({ accessToken: refreshed.accessToken, refreshToken: refreshed.refreshToken, accessTokenExpiresAt: refreshed.accessTokenExpiresAt, updatedAt: Timestamp.now() }, { merge: true });
+    }
+  }
   const path = "/api/v2/shop/get_shop_info";
   const timestamp = Math.floor(Date.now() / 1000);
   const url = new URL(path, config.apiHost);
@@ -57,7 +93,7 @@ export async function GET(request: Request) {
       const environment: ShopeeEnvironment = data.environment === "live" ? "live" : "sandbox";
       let shopName = typeof data.shopName === "string" ? data.shopName.trim() : "";
       if (!shopName && data.accessToken && data.refreshToken && Number.isSafeInteger(data.shopId)) {
-        shopName = await resolveShopName(data, environment);
+        shopName = await resolveShopName(data, environment, entry.ref);
         if (shopName) await entry.ref.set({ shopName, updatedAt: Timestamp.now() }, { merge: true });
       }
       const updatedAt = data.updatedAt && typeof data.updatedAt.toDate === "function"
@@ -65,7 +101,7 @@ export async function GET(request: Request) {
         : null;
       return {
         shopId: String(data.shopId ?? ""),
-        name: shopName || `Toko Shopee ${String(data.shopId ?? "")}`,
+        name: shopName || "Toko Shopee",
         environment,
         updatedAt,
       };
