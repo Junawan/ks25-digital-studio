@@ -6,6 +6,7 @@ import type { ShopeeEnvironment } from "../shopee/config";
 
 export interface ConnectedShopeeShop {
   shopId: string;
+  name: string;
   environment: ShopeeEnvironment;
   updatedAt: string | null;
 }

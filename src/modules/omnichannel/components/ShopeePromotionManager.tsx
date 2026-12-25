@@ -20,7 +20,7 @@ const sellerCenterPromotions = [
 ];
 const localDateTime = (date: Date) => { const offset = date.getTimezoneOffset(); return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16); };
 
-export default function ShopeePromotionManager({ shopId, environment }: { shopId: string; environment: ShopeeEnvironment }) {
+export default function ShopeePromotionManager({ shopId, shopName, environment }: { shopId: string; shopName: string; environment: ShopeeEnvironment }) {
   const { user } = useAuth();
   const [discounts, setDiscounts] = useState<Discount[]>([]);
   const [flashSales, setFlashSales] = useState<FlashSale[]>([]);
@@ -66,7 +66,7 @@ export default function ShopeePromotionManager({ shopId, environment }: { shopId
     const start = Math.floor(new Date(startTime).getTime() / 1000);
     const end = Math.floor(new Date(endTime).getTime() / 1000);
     if (!Number.isFinite(start) || !Number.isFinite(end) || start < Math.floor(Date.now() / 1000) + 3600 || end <= start) { setError("Mulai promosi minimal satu jam dari sekarang dan waktu selesai harus sesudah waktu mulai."); return; }
-    if (!window.confirm(`Buat promosi “${name.trim()}” di toko Shopee ${shopId} (${environment === "live" ? "Live" : "Sandbox"})? Promosi akan dikirim langsung ke Shopee.`)) return;
+    if (!window.confirm(`Buat promosi “${name.trim()}” di toko ${shopName} (ID ${shopId}, ${environment === "live" ? "Live" : "Sandbox"})? Promosi akan dikirim langsung ke Shopee.`)) return;
     setSaving(true); setError("");
     try {
       const created = await callApi("create", { name: name.trim(), startTime: start, endTime: end });
@@ -83,7 +83,7 @@ export default function ShopeePromotionManager({ shopId, environment }: { shopId
   }
 
   return <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Percent className="h-5 w-5 text-violet-700"/><h2 className="text-lg font-semibold">Promosi Shopee</h2></div><p className="mt-1 text-sm text-muted-foreground">Buat diskon toko dan sertakan satu produk. Waktu mengikuti zona lokal perangkat.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`}/>Segarkan</Button></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Percent className="h-5 w-5 text-violet-700"/><h2 className="text-lg font-semibold">Promosi Shopee</h2></div><p className="mt-1 text-sm text-muted-foreground">Toko: {shopName} · ID {shopId}. Buat diskon toko dan sertakan satu produk. Waktu mengikuti zona lokal perangkat.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`}/>Segarkan</Button></div>
     <form onSubmit={(event) => void submit(event)} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
       <label className="space-y-1 text-sm font-medium sm:col-span-2">Nama promosi<input className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required /></label>
       <label className="space-y-1 text-sm font-medium">Mulai<input type="datetime-local" className="h-10 w-full rounded-md border bg-background px-3 font-normal" value={startTime} onChange={(event) => setStartTime(event.target.value)} required /></label>

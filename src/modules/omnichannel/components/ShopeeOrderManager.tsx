@@ -59,7 +59,7 @@ function money(value: number | null, currency: string) {
   }
 }
 
-export default function ShopeeOrderManager({ shopId, environment }: { shopId: string; environment: ShopeeEnvironment }) {
+export default function ShopeeOrderManager({ shopId, shopName, environment }: { shopId: string; shopName: string; environment: ShopeeEnvironment }) {
   const { user } = useAuth();
   const [orders, setOrders] = useState<ShopeeOrder[]>([]);
   const [loading, setLoading] = useState(false);
@@ -304,7 +304,7 @@ export default function ShopeeOrderManager({ shopId, environment }: { shopId: st
   return <section className="space-y-4">
     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
       <div>
-        <p className="inline-flex items-center gap-2 text-sm font-semibold"><ShoppingBag className="h-4 w-4 text-violet-700" />Pesanan Shopee {environment === "live" ? "Live" : "Sandbox"} · Toko {shopId}</p>
+        <p className="inline-flex items-center gap-2 text-sm font-semibold"><ShoppingBag className="h-4 w-4 text-violet-700" />Pesanan Shopee {environment === "live" ? "Live" : "Sandbox"} · {shopName} · ID {shopId}</p>
         <p className="mt-1 text-xs text-muted-foreground">Muat pesanan, saring hasil, lalu proses pembatalan beberapa pesanan belum dikirim sekaligus.</p>
       </div>
       <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading || !user}>
