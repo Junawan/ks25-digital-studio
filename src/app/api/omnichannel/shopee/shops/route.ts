@@ -64,8 +64,9 @@ async function resolveShopName(token: ShopToken, environment: ShopeeEnvironment,
   url.searchParams.set("sign", sign(config.partnerId, path, timestamp, config.partnerKey, token.accessToken, String(token.shopId)));
   try {
     const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-    const payload = await response.json().catch(() => null) as { response?: { shop_name?: unknown } } | null;
-    return response.ok && typeof payload?.response?.shop_name === "string" ? payload.response.shop_name.trim() : "";
+    const payload = await response.json().catch(() => null) as { shop_name?: unknown; response?: { shop_name?: unknown } } | null;
+    const shopName = typeof payload?.shop_name === "string" ? payload.shop_name : payload?.response?.shop_name;
+    return response.ok && typeof shopName === "string" ? shopName.trim() : "";
   } catch {
     return "";
   }
