@@ -99,7 +99,7 @@ export default function MobileHeader({
 />
 
             <div className="relative">
-              <GuidanceBubble storageKey="ks25-hint-auto-data-export-closed" text="Atur unduh data otomatis di sini" />
+              <GuidanceBubble storageKey="ks25-hint-auto-data-export-closed" text="Atur unduh data otomatis di sini" placement="right" />
               <Button
                 size="icon"
                 variant="ghost"

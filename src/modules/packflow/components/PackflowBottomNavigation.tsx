@@ -28,13 +28,13 @@ export default function PackflowBottomNavigation() {
   }, []);
   if (!pathname.startsWith("/packflow")) return null;
 
-  return <nav aria-label="Navigasi PackFlow" className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-    <div className="mx-auto grid max-w-screen-lg grid-cols-7">
+  return <nav aria-label="Navigasi PackFlow" className="fixed inset-x-0 bottom-0 z-50 w-full max-w-[100vw] overflow-x-clip border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+    <div className="mx-auto grid w-full min-w-0 max-w-screen-lg grid-cols-7">
       {menus.map(({ title, section, icon: Icon }) => {
         const active = current === section;
-        return <button key={section} type="button" onClick={() => { setCurrent(section); window.dispatchEvent(new CustomEvent("packflow:navigate", { detail: section })); }} aria-current={active ? "page" : undefined} className="flex flex-col items-center justify-center py-1.5">
+        return <button key={section} type="button" onClick={() => { setCurrent(section); window.dispatchEvent(new CustomEvent("packflow:navigate", { detail: section })); }} aria-current={active ? "page" : undefined} className="flex min-w-0 flex-col items-center justify-center py-1.5">
           <span className={`flex h-9 w-9 items-center justify-center rounded-full ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}><Icon className="h-4 w-4"/></span>
-          <span className={`mt-0.5 text-[10px] ${active ? "font-semibold text-primary" : "text-muted-foreground"}`}>{title}</span>
+          <span className={`mt-0.5 max-w-full truncate px-0.5 text-[10px] ${active ? "font-semibold text-primary" : "text-muted-foreground"}`}>{title}</span>
         </button>;
       })}
     </div>
