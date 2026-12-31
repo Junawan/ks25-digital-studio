@@ -9,6 +9,7 @@ import { db } from "@/core/firebase";
 import { useWorkspace } from "@/core/workspace/WorkspaceProvider";
 import { useActiveEmployee } from "@/modules/employee-profile/EmployeeIdentityProvider";
 import { attendanceRepository } from "@/modules/attendance/attendance.repository";
+import { INDONESIA_HOLIDAYS } from "@/modules/attendance/indonesia-holidays";
 import type { AttendanceArticle, AttendanceEmployee, AttendanceRecord, AttendanceStage, AttendanceWorkLocation, LeaveDuration, LeaveRequest, LeaveRequestType } from "@/modules/attendance/attendance.types";
 import { notificationService } from "@/modules/notification/notification.service";
 import { Button } from "@/components/ui/button";
@@ -79,11 +80,16 @@ export default function AttendancePage() {
   const myActiveOvertime = myTodayRecords.some((record) => record.overtime?.some((session) => !session.endTime));
   const me = employeeInfo;
   const myLeaves = leaves.filter((r) => r.employeeNik === normalized(employee?.nik || ""));
-  const workingDayCount = (dates: string[], daysOff: number[] = []) => dates.filter((date) => !holidays.includes(date) && !daysOff.includes(new Date(date + "T00:00:00").getDay())).length;
-  const quotaUnits = (request: LeaveRequest, daysOff: number[] = []) => {
+  const nationalHolidays = INDONESIA_HOLIDAYS;
+  const nationalHolidayByDate = new Map<string, string>(nationalHolidays.filter((holiday) => !holiday.isJointLeave).map((holiday) => [holiday.date, holiday.name]));
+  const nonWorkingDates = new Set([...holidays, ...nationalHolidayByDate.keys()]);
+  const quotaYear = new Date().getFullYear();
+  const workingDayCount = (dates: string[], daysOff: number[] = []) => dates.filter((date) => !nonWorkingDates.has(date) && !daysOff.includes(new Date(date + "T00:00:00").getDay())).length;
+  const quotaUnits = (request: LeaveRequest, daysOff: number[] = [], year = quotaYear) => {
+    const quotaDates = request.dates.filter((date) => Number(date.slice(0, 4)) === year);
     if (request.requestType === "sakit") return 0;
-    if (request.requestType === "izin") return request.duration === "half-day" ? 0.5 : 1;
-    return workingDayCount(request.dates, daysOff);
+    if (request.requestType === "izin") return workingDayCount(quotaDates, daysOff) * (request.duration === "half-day" ? 0.5 : 1);
+    return workingDayCount(quotaDates, daysOff);
   };
   const remain = Math.max(0, 12 - myLeaves.filter((r) => r.status === "Disetujui").reduce((sum, r) => sum + quotaUnits(r, me?.daysOff ?? []), 0));
   const nextStep = steps[Math.min(myRecord?.punches.length || 0, 3)]!;
@@ -106,7 +112,7 @@ export default function AttendancePage() {
         if (distance > assignedLocation.radiusMeters) throw new Error(`Absensi ditolak. Anda berjarak sekitar ${Math.round(distance)} m dari ${assignedLocation.name}; batas lokasi ${assignedLocation.radiusMeters} m.`);
         if (position.coords.accuracy > assignedLocation.radiusMeters) throw new Error(`Akurasi GPS saat ini ±${Math.round(position.coords.accuracy)} m. Pindah ke area terbuka dan coba lagi.`);
       }
-      const date = nowDate(); const url = await attendanceRepository.uploadSelfie(companyId, date, employee.nik, nextStep.id, photo); await attendanceRepository.punch(companyId, employee, date, { stage: nextStep.id, time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), photoUrl: url, ...(assignedLocation ? { workLocationId: assignedLocation.id, workLocationName: assignedLocation.name, workLocationSource: "recorded" as const } : {}) }); setPhoto(null); setPhotoUrl(""); await refresh(); setNotice("Absensi tersimpan dengan foto selfie dan validasi lokasi.");
+      const date = nowDate(); const holidayName = nationalHolidayByDate.get(date) || (holidays.includes(date) ? "Hari libur perusahaan" : undefined); const url = await attendanceRepository.uploadSelfie(companyId, date, employee.nik, nextStep.id, photo); await attendanceRepository.punch(companyId, employee, date, { stage: nextStep.id, time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), photoUrl: url, ...(assignedLocation ? { workLocationId: assignedLocation.id, workLocationName: assignedLocation.name, workLocationSource: "recorded" as const } : {}) }, holidayName); setPhoto(null); setPhotoUrl(""); await refresh(); setNotice(holidayName ? `Absensi hari libur tersimpan. ${nextStep.id === "checkIn" ? "Jam kerja dicatat otomatis sebagai lembur hari libur." : ""}` : "Absensi tersimpan dengan foto selfie dan validasi lokasi.");
     }
     catch (e) { setNotice(e instanceof Error ? e.message : "Absensi gagal disimpan."); } finally { setBusy(false); }
   }
@@ -169,7 +175,7 @@ export default function AttendancePage() {
       sheet["!rows"] = sheetRows.map((row, rowIndex) => rowIndex < 3 ? {} : ({ hpt: Math.max(18, ...row.slice(3).map((value) => typeof value === "string" ? value.split("\n").length * 16 + 4 : 18)) }));
       sheet["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 28 }, { wch: 52 }, ...dates.map(() => ({ wch: 15 })), ...dates.map(() => ({ wch: 24 }))];
       const overtimeRows: (string | number)[][] = [["Data Lembur"], [`Periode: ${periodStart || dates[0] || "—"} – ${periodEnd || dates.at(-1) || "—"}`], ["Tanggal", "NIK", "Nama", "Mulai", "Selesai", "Status"]];
-      for (const row of rows) for (const session of row.overtime || []) overtimeRows.push([row.date, row.employeeNik, row.employeeName, session.startTime, session.endTime || "", session.endTime ? "Selesai" : "Sedang lembur"]);
+      for (const row of rows) for (const session of row.overtime || []) overtimeRows.push([row.date, row.employeeNik, row.employeeName, session.startTime, session.endTime || "", session.holidayName ? `${session.endTime ? "Selesai" : "Sedang lembur"} · ${session.holidayName}` : session.endTime ? "Selesai" : "Sedang lembur"]);
       const overtimeSheet = XLSX.utils.aoa_to_sheet(overtimeRows);
       overtimeSheet["!cols"] = [{ wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 18 }];
       const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, "Data Absensi"); XLSX.utils.book_append_sheet(book, overtimeSheet, "Data Lembur");
@@ -285,9 +291,9 @@ export default function AttendancePage() {
     e.preventDefault(); if (!companyId || !employee) return; if (!eligible(me?.hireDate)) { setNotice("Pengajuan cuti tersedia setelah masa kerja 1 tahun."); return; }
     const end = new Date(toDate(leaveTo)); const cursor = new Date(toDate(leaveFrom)); if (leaveFrom > leaveTo || (end.getTime() - cursor.getTime()) / 86400000 > 30) { setNotice("Rentang pengajuan maksimal 31 hari."); return; }
     const selectedDates: string[] = []; while (cursor <= end) { selectedDates.push(nowString(cursor)); cursor.setDate(cursor.getDate() + 1); }
-    const dates = selectedDates.filter((date) => !holidays.includes(date) && !(me?.daysOff ?? []).includes(new Date(date + "T00:00:00").getDay()));
+    const dates = selectedDates.filter((date) => !nonWorkingDates.has(date) && !(me?.daysOff ?? []).includes(new Date(date + "T00:00:00").getDay()));
     if (!dates.length) { setNotice("Rentang tersebut hanya berisi hari libur. Pilih hari kerja untuk mengajukan cuti."); return; }
-    if (dates.length > remain) { setNotice("Jumlah hari pengajuan melebihi sisa kuota."); return; } setBusy(true);
+    if (dates.filter((date) => Number(date.slice(0, 4)) === quotaYear).length > remain) { setNotice("Jumlah hari pengajuan pada tahun ini melebihi sisa kuota."); return; } setBusy(true);
     try {
       const leaveRef = await attendanceRepository.addLeave({ companyId, employeeNik: employee.nik, employeeName: employee.fullName, dates, reason, requestType: "cuti", status: "Menunggu" });
       const sent = await notifyAdmins(leaveRef.id, "Pengajuan cuti baru", `${employee.fullName} mengajukan cuti ${dates.length} hari, ${prettyDate(leaveFrom)} sampai ${prettyDate(leaveTo)}.`);
@@ -300,7 +306,7 @@ export default function AttendancePage() {
     if (kind === "sakit" && !sickProofFile) { setNotice("Unggah foto bukti sakit terlebih dahulu."); return; }
     const file = kind === "sakit" ? sickProofFile : null;
     if (file && (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)) { setNotice("Bukti harus berupa foto maksimal 10 MB."); return; }
-    const requestedUnits = kind === "sakit" ? 0 : requestDuration === "half-day" ? 0.5 : 1;
+    const requestedUnits = kind === "sakit" ? 0 : workingDayCount([requestDate], me?.daysOff ?? []) * (requestDuration === "half-day" ? 0.5 : 1);
     if (requestedUnits > remain) { setNotice("Kuota cuti tidak mencukupi untuk pengajuan izin ini."); return; }
     setBusy(true);
     try {
@@ -346,7 +352,7 @@ export default function AttendancePage() {
     <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav className="hidden h-fit rounded-2xl border bg-card p-2 shadow-sm lg:block" aria-label="Menu Absensi">{nav.map(({ id, label, Icon }) => <button key={id} onClick={() => setSection(id)} className={"mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm " + (section === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}><Icon className="h-4 w-4"/>{label}{id === "admin" && admin && leaves.some((r) => r.status === "Menunggu") && <span className="ml-auto rounded-full bg-rose-500 px-2 text-white">{leaves.filter((r) => r.status === "Menunggu").length}</span>}</button>)}</nav>
       <main className="min-w-0 space-y-5">
-        {section === "admin" && admin && !selectedAttendance && <><section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Profil karyawan</h2><p className="text-sm text-muted-foreground">Atur divisi dan hari libur rutin pada form profil.</p></div><Button variant="outline" onClick={() => openEmployeeManager(true)}>Edit profil karyawan</Button></div><div className="mt-3 divide-y">{roster.map((person) => <div key={person.nik} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{person.fullName} · NIK {person.nik}</span><span className="text-muted-foreground">{person.division || "Divisi belum diatur"} · libur {(person.daysOff ?? []).map((day) => ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][day]).join(", ") || "—"}</span></div>)}</div></section><section className={panel}><h2 className="font-semibold">Hari libur perusahaan</h2><p className="mt-1 text-sm text-muted-foreground">Tanggal ini tidak mengurangi kuota cuti.</p><form onSubmit={(event) => void saveCompanyHoliday(event)} className="mt-3 flex flex-wrap gap-2"><Input aria-label="Tanggal libur perusahaan" type="date" value={holidayDate} onChange={(event) => setHolidayDate(event.target.value)} className="w-auto"/><Button disabled={busy}>Tambah hari libur</Button></form><div className="mt-2 divide-y">{holidays.map((date) => <div key={date} className="flex items-center justify-between py-2 text-sm"><span>{prettyDate(date)}</span><Button variant="outline" size="sm" disabled={busy} onClick={() => void removeCompanyHoliday(date)}>Hapus</Button></div>)}{!holidays.length && <p className="py-3 text-sm text-muted-foreground">Belum ada hari libur perusahaan.</p>}</div></section></>}
+        {section === "admin" && admin && !selectedAttendance && <><section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Profil karyawan</h2><p className="text-sm text-muted-foreground">Atur divisi dan hari libur rutin pada form profil.</p></div><Button variant="outline" onClick={() => openEmployeeManager(true)}>Edit profil karyawan</Button></div><div className="mt-3 divide-y">{roster.map((person) => <div key={person.nik} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{person.fullName} · NIK {person.nik}</span><span className="text-muted-foreground">{person.division || "Divisi belum diatur"} · libur {(person.daysOff ?? []).map((day) => ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][day]).join(", ") || "—"}</span></div>)}</div></section><section className={panel}><h2 className="font-semibold">Hari libur nasional Indonesia · 2026–2027</h2><p className="mt-1 text-sm text-muted-foreground">Mengikuti SKB 3 Menteri untuk 2026 dan 2027. Tanggal ini otomatis tidak memotong kuota cuti. Karyawan yang melakukan absensi masuk akan tercatat lembur otomatis sampai absen pulang.</p><div className="mt-3 divide-y">{nationalHolidays.map((holiday) => <div key={holiday.date} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{prettyDate(holiday.date)}</span><span className="text-muted-foreground">{holiday.name}</span></div>)}</div><p className="mt-3 text-xs text-muted-foreground">Cuti bersama tidak dimasukkan otomatis karena penerapannya di perusahaan swasta mengikuti kebijakan perusahaan. Tambahkan tanggalnya pada daftar hari libur perusahaan jika perusahaan menetapkannya sebagai hari libur.</p></section><section className={panel}><h2 className="font-semibold">Hari libur perusahaan</h2><p className="mt-1 text-sm text-muted-foreground">Tanggal ini tidak mengurangi kuota cuti dan kerja yang tercatat akan dihitung sebagai lembur.</p><form onSubmit={(event) => void saveCompanyHoliday(event)} className="mt-3 flex flex-wrap gap-2"><Input aria-label="Tanggal libur perusahaan" type="date" value={holidayDate} onChange={(event) => setHolidayDate(event.target.value)} className="w-auto"/><Button disabled={busy}>Tambah hari libur</Button></form><div className="mt-2 divide-y">{holidays.map((date) => <div key={date} className="flex items-center justify-between py-2 text-sm"><span>{prettyDate(date)}</span><Button variant="outline" size="sm" disabled={busy} onClick={() => void removeCompanyHoliday(date)}>Hapus</Button></div>)}{!holidays.length && <p className="py-3 text-sm text-muted-foreground">Belum ada hari libur perusahaan.</p>}</div></section></>}
         {notice && <div role="status" className="rounded-xl border bg-muted/60 px-4 py-3 text-sm">{notice}</div>}
         {section === "admin" && admin && selectedAttendance && <section className={panel}>
           <Button variant="outline" onClick={() => setSelectedAttendance(null)}><ArrowLeft className="mr-2 h-4 w-4"/>Kembali ke daftar absensi</Button>
@@ -392,7 +398,7 @@ export default function AttendancePage() {
                 return <article className="flex flex-wrap items-start justify-between gap-3 py-4" key={r.id}>
                   <div className="min-w-0 space-y-1">
                     <p className="font-medium">{r.employeeName} · {kindLabel} · {units > 0 ? `${units} hari memotong kuota` : "tanpa potong kuota"}</p>
-                    <p className="text-sm text-muted-foreground">{prettyDate(r.dates[0] || "")} · {kind !== "cuti" ? durationLabel : `${workingDayCount(r.dates, daysOff)} hari kerja`}{r.timing ? ` · ${r.timing === "masuk-siang" ? "masuk siang" : "pulang setelah 4 jam"}` : ""}</p>
+                    <p className="text-sm text-muted-foreground">{prettyDate(r.dates[0] || "")} · {kind !== "cuti" ? durationLabel : `${workingDayCount(r.dates.filter((date) => Number(date.slice(0, 4)) === quotaYear), daysOff)} hari kerja pada ${quotaYear}`}{r.timing ? ` · ${r.timing === "masuk-siang" ? "masuk siang" : "pulang setelah 4 jam"}` : ""}</p>
                     <p className="whitespace-pre-wrap text-sm">{r.reason}</p>
                     {r.proofUrl && <p><a href={r.proofUrl} target="_blank" rel="noreferrer" className="text-sm text-primary underline">Lihat bukti sakit{r.proofFileName ? ` · ${r.proofFileName}` : ""}</a></p>}
                     {r.proofNeedsUpdate && <p className="text-xs font-medium text-amber-700">Bukti sementara; perlu diperbarui dengan dokumen resmi sebelum dapat disetujui.</p>}
@@ -407,7 +413,7 @@ export default function AttendancePage() {
           <Button variant="outline" onClick={() => { setAdmin(false); setSelectedAttendance(null); }}>Keluar admin</Button>
         </div>}
         {section === "cuti" && <div className="space-y-5">
-          <section className="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-600 p-5 text-white"><p className="text-sm text-teal-100">Sisa kuota cuti tahunan</p><p className="mt-1 text-4xl font-bold">{remain.toLocaleString("id-ID")}<span className="ml-2 text-base font-normal">dari 12 hari</span></p><p className="mt-2 text-xs text-teal-100">Izin yang disetujui memotong kuota sesuai durasi; sakit tidak mengurangi kuota.</p></section>
+          <section className="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-600 p-5 text-white"><p className="text-sm text-teal-100">Sisa kuota cuti tahunan {quotaYear}</p><p className="mt-1 text-4xl font-bold">{remain.toLocaleString("id-ID")}<span className="ml-2 text-base font-normal">dari 12 hari</span></p><p className="mt-2 text-xs text-teal-100">Kuota dihitung ulang setiap 1 Januari. Cuti dan izin yang disetujui pada tahun ini memotong kuota sesuai hari kerja; sakit tidak mengurangi kuota.</p></section>
           <section className={panel}>
             <h2 className="font-semibold">Buat pengajuan</h2>
             <div className="mt-3 flex flex-wrap gap-2">{(["cuti", "izin", "sakit"] as const).map((kind) => <Button key={kind} type="button" variant={requestMode === kind ? "default" : "outline"} onClick={() => setRequestMode(kind)}>{kind === "cuti" ? "Cuti" : kind === "izin" ? "Izin" : "Sakit"}</Button>)}</div>

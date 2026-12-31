@@ -102,7 +102,7 @@ function attendanceWorkbookBuffer(data: Record<string, unknown>[], start: string
   for (const row of records) {
     const date = dateOnly(row.date);
     const sessions = Array.isArray(row.overtime) ? row.overtime as Array<Record<string, unknown>> : [];
-    for (const session of sessions) overtimeRows.push([date, String(row.employeeNik ?? ""), String(row.employeeName ?? ""), String(session.startTime ?? ""), String(session.endTime ?? ""), session.endTime ? "Selesai" : "Sedang lembur"]);
+    for (const session of sessions) overtimeRows.push([date, String(row.employeeNik ?? ""), String(row.employeeName ?? ""), String(session.startTime ?? ""), String(session.endTime ?? ""), session.holidayName ? `${session.endTime ? "Selesai" : "Sedang lembur"} · ${session.holidayName}` : session.endTime ? "Selesai" : "Sedang lembur"]);
   }
   overtimeRows.splice(3, overtimeRows.length - 3, ...overtimeRows.slice(3).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1]))));
   const overtimeSheet = XLSX.utils.aoa_to_sheet(overtimeRows);

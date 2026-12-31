@@ -15,6 +15,8 @@ export interface AttendancePunch {
 export interface OvertimeSession {
   startTime: string;
   endTime?: string;
+  source?: "manual" | "holiday";
+  holidayName?: string;
 }
 
 export interface AttendanceRecord {
@@ -25,6 +27,7 @@ export interface AttendanceRecord {
   date: string;
   punches: AttendancePunch[];
   overtime?: OvertimeSession[];
+  holidayName?: string;
   createdAt: Date;
   updatedAt: Date;
 }

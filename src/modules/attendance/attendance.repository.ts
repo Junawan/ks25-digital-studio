@@ -47,7 +47,7 @@ export const attendanceRepository = {
         .sort((a, b) => b.date.localeCompare(a.date));
     }
   },
-  async punch(companyId: string, employee: AttendanceEmployee, date: string, punch: AttendancePunch) {
+  async punch(companyId: string, employee: AttendanceEmployee, date: string, punch: AttendancePunch, holidayName?: string) {
     const ref = doc(db, COLLECTIONS.records, recordId(companyId, date, employee.nik));
     await runTransaction(db, async (transaction) => {
       const snapshot = await transaction.get(ref);
@@ -56,7 +56,14 @@ export const attendanceRepository = {
       const expected: AttendancePunch["stage"] = current.length === 0 ? "checkIn" : current.at(-1)?.stage === "checkIn" ? "breakOut" : current.at(-1)?.stage === "breakOut" ? "breakIn" : current.at(-1)?.stage === "breakIn" ? "checkOut" : "checkOut";
       if (punch.stage !== expected) throw new Error("Lanjutkan absensi sesuai urutan yang tersedia.");
       const now = new Date();
-      transaction.set(ref, { companyId, employeeNik: normalized(employee.nik), employeeName: employee.fullName, date, punches: [...current, punch], createdAt: snapshot.exists() ? snapshot.data().createdAt : now, updatedAt: now });
+      const data = snapshot.exists() ? snapshot.data() : {};
+      let overtime = (data.overtime as OvertimeSession[] | undefined) ?? [];
+      if (holidayName && punch.stage === "checkIn") overtime = [...overtime, { startTime: punch.time, source: "holiday", holidayName }];
+      if (holidayName && punch.stage === "checkOut") {
+        const activeHolidaySession = overtime.findIndex((session) => session.source === "holiday" && !session.endTime);
+        if (activeHolidaySession >= 0) overtime = overtime.map((session, index) => index === activeHolidaySession ? { ...session, endTime: punch.time } : session);
+      }
+      transaction.set(ref, { companyId, employeeNik: normalized(employee.nik), employeeName: employee.fullName, date, punches: [...current, punch], ...(overtime.length ? { overtime } : {}), ...(holidayName ? { holidayName } : {}), createdAt: snapshot.exists() ? data.createdAt : now, updatedAt: now });
     });
   },
   async startOvertime(companyId: string, employee: AttendanceEmployee, date: string, time: string) {
