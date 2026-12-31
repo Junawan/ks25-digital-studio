@@ -88,8 +88,8 @@ function attendanceWorkbookBuffer(data: Record<string, unknown>[], start: string
   const periodLabel = `Periode: ${start} – ${end}`;
   const sheetRows: (string | number)[][] = [
     ["Data Absensi"], [periodLabel],
-    ["No", "NIK", "Nama", "Keterangan", ...dates.map((date) => `Absensi · ${date}`), ...dates.map((date) => `Lembur · ${date}`)],
-    ...sortedPeople.map((person, index) => [index + 1, person.nik, person.name, [...new Set(person.notes)].join("\n"), ...dates.map((date) => [...new Set(person.times.get(date) ?? [])].join("\n")), ...dates.map((date) => [...new Set(person.overtime.get(date) ?? [])].join("\n"))]),
+    ["No", "NIK", "Nama", "Keterangan", ...dates, ...dates.map((date) => `Lembur · ${date}`)],
+    ...sortedPeople.map((person, index) => [index + 1, person.nik, person.name, [...new Set(person.notes)].join("\r\n"), ...dates.map((date) => [...new Set(person.times.get(date) ?? [])].join("\r\n")), ...dates.map((date) => [...new Set(person.overtime.get(date) ?? [])].join("\r\n"))]),
   ];
   const attendanceSheet = XLSX.utils.aoa_to_sheet(sheetRows);
   sheetRows.slice(3).forEach((row, rowIndex) => row.slice(3).forEach((value, colIndex) => {
@@ -97,7 +97,7 @@ function attendanceWorkbookBuffer(data: Record<string, unknown>[], start: string
     if (cell && typeof value === "string" && value.includes("\n")) cell.s = { alignment: { wrapText: true, vertical: "top" } };
   }));
   attendanceSheet["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 28 }, { wch: 52 }, ...dates.map(() => ({ wch: 15 })), ...dates.map(() => ({ wch: 24 }))];
-  attendanceSheet["!rows"] = sheetRows.map((row, index) => index < 3 ? {} : ({ hpt: Math.max(18, ...row.slice(3).map((value) => typeof value === "string" ? value.split("\n").length * 16 + 4 : 18)) }));
+  attendanceSheet["!rows"] = sheetRows.map((row, index) => index < 3 ? {} : ({ hpt: Math.max(18, ...row.slice(3).map((value) => typeof value === "string" ? value.split(/\r?\n/).length * 16 + 4 : 18)) }));
   const overtimeRows: (string | number)[][] = [["Data Lembur"], [periodLabel], ["Tanggal", "NIK", "Nama", "Mulai", "Selesai", "Status"]];
   for (const row of records) {
     const date = dateOnly(row.date);

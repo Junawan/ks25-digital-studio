@@ -175,15 +175,15 @@ export default function AttendancePage() {
       const sheetRows: (string | number)[][] = [
         ["Data Absensi"],
         [`Periode: ${periodStart || dates[0] || "—"} – ${periodEnd || dates.at(-1) || "—"}`],
-        ["No", "NIK", "Nama", "Keterangan", ...dates.map((date) => `Absensi · ${date}`), ...dates.map((date) => `Lembur · ${date}`)],
-        ...data.map((person, index) => [index + 1, person.nik, person.name, [...new Set(person.notes)].join("\n"), ...dates.map((date) => [...new Set(person.times.get(date) || [])].join("\n")), ...dates.map((date) => [...new Set(person.overtime.get(date) || [])].join("\n"))]),
+        ["No", "NIK", "Nama", "Keterangan", ...dates, ...dates.map((date) => `Lembur · ${date}`)],
+        ...data.map((person, index) => [index + 1, person.nik, person.name, [...new Set(person.notes)].join("\r\n"), ...dates.map((date) => [...new Set(person.times.get(date) || [])].join("\r\n")), ...dates.map((date) => [...new Set(person.overtime.get(date) || [])].join("\r\n"))]),
       ];
       const sheet = XLSX.utils.aoa_to_sheet(sheetRows);
       sheetRows.slice(3).forEach((row, rowIndex) => row.slice(3).forEach((value, colIndex) => {
         const cell = sheet[XLSX.utils.encode_cell({ r: rowIndex + 3, c: colIndex + 3 })];
         if (cell && typeof value === "string" && value.includes("\n")) cell.s = { alignment: { wrapText: true, vertical: "top" } };
       }));
-      sheet["!rows"] = sheetRows.map((row, rowIndex) => rowIndex < 3 ? {} : ({ hpt: Math.max(18, ...row.slice(3).map((value) => typeof value === "string" ? value.split("\n").length * 16 + 4 : 18)) }));
+      sheet["!rows"] = sheetRows.map((row, rowIndex) => rowIndex < 3 ? {} : ({ hpt: Math.max(18, ...row.slice(3).map((value) => typeof value === "string" ? value.split(/\r?\n/).length * 16 + 4 : 18)) }));
       sheet["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 28 }, { wch: 52 }, ...dates.map(() => ({ wch: 15 })), ...dates.map(() => ({ wch: 24 }))];
       const overtimeRows: (string | number)[][] = [["Data Lembur"], [`Periode: ${periodStart || dates[0] || "—"} – ${periodEnd || dates.at(-1) || "—"}`], ["Tanggal", "NIK", "Nama", "Mulai", "Selesai", "Status"]];
       for (const row of rows) for (const session of row.overtime || []) overtimeRows.push([row.date, row.employeeNik, row.employeeName, session.startTime, session.endTime || "", session.holidayName ? `${session.endTime ? "Selesai" : "Sedang lembur"} · ${session.holidayName}` : session.endTime ? "Selesai" : "Sedang lembur"]);
