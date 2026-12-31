@@ -109,11 +109,11 @@ export default function TikTokProductEditor({ open, onOpenChange, product, shopI
       if (!response.ok) {
         const detail = payload?.providerCode === "105005"
           ? "Izin Product Modify (seller.product.write) belum aktif pada aplikasi atau belum disetujui saat toko diotorisasi. Aktifkan/ajukan izin itu di Partner Center, lalu minta toko mengotorisasi ulang."
-          : payload?.providerMessage || "Periksa izin aplikasi dan status produk di TikTok Shop.";
+          : payload?.providerMessage || "Periksa izin aplikasi dan status produk di kanal TikTok.";
         const partial = payload?.partialApplied ? " Harga mungkin sudah tersimpan sebelum pembaruan stok gagal; muat ulang katalog untuk memastikan." : "";
         throw new Error(`${detail}${partial}${payload?.requestId ? ` · ID permintaan ${payload.requestId}` : ""}`);
       }
-      toast.success("Harga dan stok TikTok Shop berhasil diperbarui.");
+      toast.success("Harga dan stok kanal TikTok berhasil diperbarui.");
       onSaved();
       onOpenChange(false);
     } catch (error) {
@@ -124,12 +124,12 @@ export default function TikTokProductEditor({ open, onOpenChange, product, shopI
   return <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader>
-        <DialogTitle>Kelola produk TikTok Shop</DialogTitle>
+        <DialogTitle>Kelola produk kanal TikTok</DialogTitle>
         <DialogDescription>{product?.title} · ID {product?.productId}. Perubahan akan dikirim ke toko yang dipilih.</DialogDescription>
       </DialogHeader>
       <form onSubmit={(event) => void submit(event)} className="space-y-3">
-        {loadingDetails && <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">Mengambil harga terbaru dari TikTok Shop…</p>}
-        {!product?.skus.length && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">TikTok Shop tidak mengembalikan SKU yang dapat diedit untuk produk ini.</p>}
+        {loadingDetails && <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">Mengambil harga terbaru dari kanal TikTok…</p>}
+        {!product?.skus.length && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Kanal TikTok tidak mengembalikan SKU yang dapat diedit untuk produk ini.</p>}
         {product?.skus.map((sku, index) => <section key={sku.id} className="space-y-2 rounded-xl border p-3">
           <p className="text-sm font-semibold">{sku.sellerSku || `SKU ${index + 1}`} · {sku.id}</p>
           <label className="block space-y-1 text-xs font-medium">Harga (IDR)
@@ -142,7 +142,7 @@ export default function TikTokProductEditor({ open, onOpenChange, product, shopI
             </label>;
           }) : <p className="text-xs text-muted-foreground">Data lokasi gudang tidak tersedia; stok produk ini tidak dapat diubah dari modul.</p>}
         </section>)}
-        <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">Harga dan stok hanya dapat disimpan jika aplikasi memiliki cakupan Product Modify dan produk memenuhi aturan TikTok Shop. Stok diperbarui per gudang; promo aktif, pesanan terkunci, atau gudang yang tidak tersedia dapat membuat TikTok menolak perubahan.</p>
+        <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">Harga dan stok hanya dapat disimpan jika aplikasi memiliki cakupan Product Modify dan produk memenuhi aturan kanal TikTok. Stok diperbarui per gudang; promo aktif, pesanan terkunci, atau gudang yang tidak tersedia dapat membuat TikTok menolak perubahan.</p>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>Tutup</Button>
           <Button type="submit" disabled={saving || loadingDetails || !product?.skus.length}>{saving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}{saving ? "Menyimpan…" : "Simpan perubahan"}</Button>

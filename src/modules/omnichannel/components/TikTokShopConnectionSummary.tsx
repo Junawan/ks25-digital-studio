@@ -76,7 +76,7 @@ export default function TikTokShopConnectionSummary({ configured, environment, o
           return <div key={shop.shopId} className="flex flex-wrap items-center gap-1.5 text-xs">
             <Store className="h-3.5 w-3.5 text-emerald-700" />
             <span className="font-medium text-emerald-700">{shop.name} · ID {shop.shopId} · Terhubung</span>
-            <span className={`rounded-full px-2 py-0.5 font-semibold ${developmentShop ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{developmentShop ? "DEVELOPMENT SHOP" : "TIKTOK SHOP"}</span>
+            <span className={`rounded-full px-2 py-0.5 font-semibold ${developmentShop ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{developmentShop ? "TOKO UJI" : "TIKTOK"}</span>
           </div>;
         })}
         {warning && <p role="status" className="text-xs text-amber-800">Sebagian koneksi perlu diperiksa: {warning}</p>}

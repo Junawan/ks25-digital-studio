@@ -613,10 +613,10 @@ export const dashboardProducts: DashboardProduct[] = [
   name: "KS25 Omnichannel",
 
   description:
-    "Hubungkan toko Shopee dan TikTok Shop, pantau katalog, serta kelola harga dan stok produk.",
+    "Hubungkan toko Shopee dan kanal TikTok, pantau katalog, serta kelola harga dan stok produk.",
 
   longDescription:
-    "KS25 Omnichannel menghubungkan toko Shopee dan TikTok Shop melalui otorisasi resmi pemilik toko. Penjual dapat memeriksa status koneksi dan membaca katalog marketplace dalam satu ruang kerja. Untuk TikTok Shop, modul menampilkan produk, SKU, harga, stok, dan status, serta menyediakan pembaruan harga SKU dan jumlah stok per gudang. Untuk Shopee, modul mendukung pembacaan serta pengelolaan produk, pesanan, dan promosi sesuai cakupan API dan izin toko.",
+    "KS25 Omnichannel menghubungkan toko Shopee dan kanal TikTok melalui otorisasi pemilik toko. Penjual dapat memeriksa status koneksi dan membaca katalog marketplace dalam satu ruang kerja. Pada kanal TikTok, modul menampilkan produk, SKU, harga, stok, dan status, serta mendukung pembaruan harga SKU dan jumlah stok per gudang. Pada Shopee, modul mendukung pembacaan serta pengelolaan produk, pesanan, dan promosi sesuai cakupan API dan izin toko.",
 
   version: "Versi 1.0.0",
 
@@ -641,9 +641,9 @@ export const dashboardProducts: DashboardProduct[] = [
   route: "/omnichannel",
 
   features: [
-    { icon: "🏪", title: "Otorisasi toko", description: "Hubungkan akun penjual Shopee atau TikTok Shop dan lihat status toko yang telah diotorisasi." },
+    { icon: "🏪", title: "Otorisasi toko", description: "Hubungkan akun penjual Shopee atau TikTok dan lihat status toko yang telah diotorisasi." },
     { icon: "🛍️", title: "Katalog marketplace", description: "Baca produk, SKU, harga, stok, dan status langsung dari toko yang terhubung." },
-    { icon: "🔄", title: "Pembaruan produk TikTok", description: "Ubah harga SKU dan stok berdasarkan gudang melalui API TikTok Shop." },
+    { icon: "🔄", title: "Pembaruan produk TikTok", description: "Ubah harga SKU dan stok berdasarkan gudang melalui API TikTok." },
     { icon: "📦", title: "Pesanan dan promosi Shopee", description: "Lihat pesanan dan akses pengelolaan promosi Shopee sesuai cakupan API yang diberikan." },
   ],
 

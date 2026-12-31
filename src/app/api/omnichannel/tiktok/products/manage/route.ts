@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       }, { status: 502, headers: { "Cache-Control": "no-store" } });
     }
     const [kind, code, requestId] = message.split(":");
-    const providerMessage = kind === "tiktok_api_validation" ? code : "TikTok Shop menolak perubahan. Periksa izin aplikasi dan coba lagi.";
+    const providerMessage = kind === "tiktok_api_validation" ? code : "Marketplace menolak perubahan. Periksa izin aplikasi dan coba lagi.";
     return Response.json({ error: "tiktok_product_update_failed", providerCode: kind === "tiktok_api_validation" ? "validation" : code ?? "unknown",
       providerMessage: providerMessage?.slice(0, 500) ?? "", requestId: kind === "tiktok_api_validation" ? requestId ?? "" : "", partialApplied: pricesSaved },
       { status: 502, headers: { "Cache-Control": "no-store" } });

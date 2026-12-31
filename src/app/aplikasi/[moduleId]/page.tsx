@@ -15,7 +15,7 @@ const screenshotLabels: Record<string, string[]> = {
   attendance: ["Ringkasan absensi", "Pencatatan selfie", "Pengajuan cuti"],
   packflow: ["Ringkasan PackFlow", "Daftar resi dan paket aktif"],
   "live-assistant": ["Sampul Live Assistant", "Playlist", "Katalog produk", "Teleprompter", "Generator skrip AI", "Riwayat sesi"],
-  omnichannel: ["Katalog TikTok Shop", "Koneksi kanal penjualan", "Pemantauan pesanan"],
+  omnichannel: ["Katalog kanal TikTok", "Koneksi kanal penjualan", "Pemantauan pesanan"],
 };
 
 function findProduct(moduleId: string) {

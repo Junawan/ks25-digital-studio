@@ -89,7 +89,7 @@ export async function callTikTokApi<T>(options: {
   if (!response.ok || !payload || payload.code !== 0) {
     const code = payload?.code === undefined ? "provider_error" : String(payload.code);
     throw new TikTokApiError(
-      typeof payload?.message === "string" ? payload.message : "TikTok Shop menolak permintaan ini.",
+      typeof payload?.message === "string" ? payload.message : "Marketplace menolak permintaan ini.",
       code,
       typeof payload?.request_id === "string" ? payload.request_id : "",
     );

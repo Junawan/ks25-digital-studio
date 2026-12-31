@@ -13,7 +13,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 5 0 obj
-<< /Length 4895 >>
+<< /Length 4905 >>
 stream
 q
 0.380 0.080 0.820 rg
@@ -40,7 +40,7 @@ q
 BT
 /F1 9.5 Tf
 42 755.39 Td
-(Dokumen desain untuk peninjauan TikTok Shop | Target pasar: Indonesia | Status diperbarui:) Tj
+(Dokumen desain integrasi marketplace | Target pasar: Indonesia | Status diperbarui: 19) Tj
 ET
 Q
 q
@@ -48,7 +48,7 @@ q
 BT
 /F1 9.5 Tf
 42 741.39 Td
-(19 Desember 2026) Tj
+(Desember 2026) Tj
 ET
 Q
 q
@@ -76,7 +76,7 @@ q
 BT
 /F1 9 Tf
 56 681.89 Td
-(Alur TikTok Shop aktif: penjual menghubungkan toko dari tab Kanal, menyetujui akses di) Tj
+(Alur kanal TikTok aktif: penjual menghubungkan toko dari tab Kanal, menyetujui akses) Tj
 ET
 Q
 q
@@ -84,7 +84,7 @@ q
 BT
 /F1 9 Tf
 56 669.89 Td
-(TikTok, lalu kembali ke KS25 otomatis. Workspace menampilkan status toko dan katalog) Tj
+(melalui halaman otorisasi, lalu kembali ke KS25 otomatis. Workspace menampilkan status) Tj
 ET
 Q
 q
@@ -92,7 +92,7 @@ q
 BT
 /F1 9 Tf
 56 657.89 Td
-(produk aktual dari API.) Tj
+(toko dan katalog produk aktual dari API.) Tj
 ET
 Q
 q
@@ -406,7 +406,7 @@ q
 BT
 /F1 7.5 Tf
 42 22.389999999999986 Td
-(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+(KS25 Digital Studio | KS25 Omnichannel | Marketplace review design) Tj
 ET
 Q
 q
@@ -423,7 +423,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
 endobj
 7 0 obj
-<< /Length 4767 >>
+<< /Length 4762 >>
 stream
 q
 0.380 0.080 0.820 rg
@@ -524,7 +524,7 @@ q
 BT
 /F2 9 Tf
 435 656.89 Td
-(TikTok Shop) Tj
+(TikTok) Tj
 ET
 Q
 q
@@ -824,7 +824,7 @@ q
 BT
 /F1 7.5 Tf
 42 22.389999999999986 Td
-(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+(KS25 Digital Studio | KS25 Omnichannel | Marketplace review design) Tj
 ET
 Q
 q
@@ -841,7 +841,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
 endobj
 9 0 obj
-<< /Length 4725 >>
+<< /Length 4752 >>
 stream
 q
 0.380 0.080 0.820 rg
@@ -868,7 +868,7 @@ q
 BT
 /F1 9.5 Tf
 42 755.39 Td
-(Alur TikTok Shop berikut telah diterapkan untuk penjual Indonesia dan dapat direkam dari) Tj
+(Alur kanal TikTok berikut telah diterapkan untuk penjual Indonesia dan dapat direkam dari) Tj
 ET
 Q
 q
@@ -889,7 +889,7 @@ q
 BT
 /F2 13 Tf
 42 696.89 Td
-(A. Hubungkan toko TikTok Shop) Tj
+(A. Hubungkan toko TikTok) Tj
 ET
 Q
 q
@@ -937,7 +937,7 @@ q
 BT
 /F1 9 Tf
 78 639.89 Td
-(Di tab Kanal, penjual memilih Hubungkan toko TikTok Shop. KS25 memulai otorisasi) Tj
+(Di tab Kanal, penjual memilih Hubungkan toko TikTok. KS25 memulai otorisasi aman) Tj
 ET
 Q
 q
@@ -945,7 +945,7 @@ q
 BT
 /F1 9 Tf
 78 626.89 Td
-(aman dengan state satu kali.) Tj
+(dengan state satu kali.) Tj
 ET
 Q
 q
@@ -965,7 +965,7 @@ q
 BT
 /F1 9 Tf
 78 601.89 Td
-(Penjual diarahkan ke TikTok Shop, masuk dengan akun seller yang sesuai, memeriksa) Tj
+(Penjual diarahkan ke halaman otorisasi, masuk dengan akun seller yang sesuai,) Tj
 ET
 Q
 q
@@ -973,7 +973,7 @@ q
 BT
 /F1 9 Tf
 78 588.89 Td
-(izin, lalu menyetujui akses.) Tj
+(memeriksa izin, lalu menyetujui akses.) Tj
 ET
 Q
 q
@@ -1164,7 +1164,7 @@ q
 BT
 /F1 8.8 Tf
 56 201.08999999999997 Td
-(Versi ini menghubungkan toko TikTok Shop dan membaca katalog. Pembaruan produk ke) Tj
+(Versi ini menghubungkan toko TikTok dan membaca katalog. Pembaruan harga dan stok) Tj
 ET
 Q
 q
@@ -1172,7 +1172,7 @@ q
 BT
 /F1 8.8 Tf
 56 188.08999999999997 Td
-(TikTok, sinkronisasi pesanan TikTok, chat, dan promosi belum dinyatakan tersedia.) Tj
+(produk tersedia sesuai izin aplikasi. Sinkronisasi pesanan, chat, dan promosi) Tj
 ET
 Q
 q
@@ -1180,7 +1180,7 @@ q
 BT
 /F1 8.8 Tf
 56 175.08999999999997 Td
-(Shopee tetap ditampilkan sebagai kanal terpisah.) Tj
+(TikTok belum dinyatakan tersedia. Shopee tetap ditampilkan sebagai kanal terpisah.) Tj
 ET
 Q
 q
@@ -1193,7 +1193,7 @@ q
 BT
 /F1 7.5 Tf
 42 22.389999999999986 Td
-(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+(KS25 Digital Studio | KS25 Omnichannel | Marketplace review design) Tj
 ET
 Q
 q
@@ -1210,7 +1210,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
 endobj
 11 0 obj
-<< /Length 6092 >>
+<< /Length 6088 >>
 stream
 q
 0.380 0.080 0.820 rg
@@ -1677,7 +1677,7 @@ q
 BT
 /F1 7.4 Tf
 42 135.48999999999998 Td
-(TikTok Shop App Review Process: partner.tiktokshop.com/docv2/page/app-review-process) Tj
+(Partner API App Review Process: partner.tiktokshop.com/docv2/page/app-review-process) Tj
 ET
 Q
 q
@@ -1685,7 +1685,7 @@ q
 BT
 /F1 7.4 Tf
 42 123.48999999999998 Td
-(TikTok Shop Access Scopes: partner.tiktokshop.com/docv2/page/64f19916cb677b0286e76d9d) Tj
+(Partner API Access Scopes: partner.tiktokshop.com/docv2/page/64f19916cb677b0286e76d9d) Tj
 ET
 Q
 q
@@ -1693,7 +1693,7 @@ q
 BT
 /F1 7.4 Tf
 42 111.48999999999998 Td
-(TikTok Shop Authorization Overview:) Tj
+(Partner Authorization Overview:) Tj
 ET
 Q
 q
@@ -1714,7 +1714,7 @@ q
 BT
 /F1 7.5 Tf
 42 22.389999999999986 Td
-(KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design) Tj
+(KS25 Digital Studio | KS25 Omnichannel | Marketplace review design) Tj
 ET
 Q
 q
@@ -1738,15 +1738,15 @@ xref
 0000000141 00000 n 
 0000000238 00000 n 
 0000000340 00000 n 
-0000005287 00000 n 
-0000005429 00000 n 
-0000010248 00000 n 
-0000010390 00000 n 
-0000015167 00000 n 
-0000015310 00000 n 
-0000021455 00000 n 
+0000005297 00000 n 
+0000005439 00000 n 
+0000010253 00000 n 
+0000010395 00000 n 
+0000015199 00000 n 
+0000015342 00000 n 
+0000021483 00000 n 
 trailer
 << /Size 13 /Root 1 0 R >>
 startxref
-21599
+21627
 %%EOF

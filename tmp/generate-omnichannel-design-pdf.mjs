@@ -84,16 +84,16 @@ function section(titleText, top) {
 
 function footer(pageNo) {
   line(42, 802, W - 42, 802, C.border, 0.7);
-  text(42, 812, "KS25 Digital Studio | KS25 Omnichannel | TikTok Shop review design", 7.5, "F1", C.muted);
+  text(42, 812, "KS25 Digital Studio | KS25 Omnichannel | Marketplace review design", 7.5, "F1", C.muted);
   text(W - 60, 812, `${pageNo} / 4`, 7.5, "F1", C.muted);
   pages.push(ops.join("\n"));
 }
 
 // Page 1: current scope and verified implementation status.
-startPage("Product design and implementation", "KS25 Omnichannel", "Dokumen desain untuk peninjauan TikTok Shop | Target pasar: Indonesia | Status diperbarui: 19 Desember 2026");
+startPage("Product design and implementation", "KS25 Omnichannel", "Dokumen desain integrasi marketplace | Target pasar: Indonesia | Status diperbarui: 19 Desember 2026");
 rect(42, 123, W - 84, 63, C.paleTeal, [0.51, 0.82, 0.73]);
 text(56, 136, "STATUS IMPLEMENTASI", 8, "F2", C.teal);
-paragraph("Alur TikTok Shop aktif: penjual menghubungkan toko dari tab Kanal, menyetujui akses di TikTok, lalu kembali ke KS25 otomatis. Workspace menampilkan status toko dan katalog produk aktual dari API.", 56, 151, 88, 9, 12, C.ink);
+paragraph("Alur kanal TikTok aktif: penjual menghubungkan toko dari tab Kanal, menyetujui akses melalui halaman otorisasi, lalu kembali ke KS25 otomatis. Workspace menampilkan status toko dan katalog produk aktual dari API.", 56, 151, 88, 9, 12, C.ink);
 
 let y = section("1. Tujuan produk", 207);
 y = paragraph("KS25 Omnichannel dirancang sebagai ruang kerja web bagi penjual untuk menghubungkan toko marketplace yang didukung, membaca katalog, dan mengembangkan pengelolaan operasional secara bertahap. Penjual memilih toko dan memberikan izin melalui alur otorisasi resmi platform. KS25 hanya akan memproses data yang diperlukan untuk fitur yang telah diaktifkan dan disetujui.", 42, y, 91, 9.5, 14, C.muted) + 13;
@@ -125,7 +125,7 @@ startPage("System design", "3. Arsitektur dan aliran data", "Komunikasi marketpl
 const boxes = [
   { x: 42, y: 163, w: 128, h: 62, title: "Penjual", sub: "Dashboard KS25" },
   { x: 233, y: 163, w: 137, h: 62, title: "KS25 Web", sub: "UI + backend API" },
-  { x: 425, y: 163, w: 128, h: 62, title: "TikTok Shop", sub: "Otorisasi penjual" },
+  { x: 425, y: 163, w: 128, h: 62, title: "TikTok", sub: "Otorisasi penjual" },
   { x: 425, y: 310, w: 128, h: 62, title: "TikTok Open API", sub: "Shop + Product" },
   { x: 233, y: 310, w: 137, h: 62, title: "Penyimpanan server", sub: "Token + pemetaan toko" },
   { x: 42, y: 310, w: 128, h: 62, title: "Katalog KS25", sub: "Daftar produk terbaca" },
@@ -155,12 +155,12 @@ paragraph("KS25 akan menampilkan status per toko dan pesan kegagalan yang dapat 
 footer(2);
 
 // Page 3: seller journeys and product management.
-startPage("Seller journeys", "4. Alur penggunaan utama", "Alur TikTok Shop berikut telah diterapkan untuk penjual Indonesia dan dapat direkam dari workspace KS25.");
-y = section("A. Hubungkan toko TikTok Shop", 132);
+startPage("Seller journeys", "4. Alur penggunaan utama", "Alur kanal TikTok berikut telah diterapkan untuk penjual Indonesia dan dapat direkam dari workspace KS25.");
+y = section("A. Hubungkan toko TikTok", 132);
 const flow = [
   "Pemilik atau anggota yang berwenang masuk ke KS25 dan memilih workspace usaha yang benar.",
-  "Di tab Kanal, penjual memilih Hubungkan toko TikTok Shop. KS25 memulai otorisasi aman dengan state satu kali.",
-  "Penjual diarahkan ke TikTok Shop, masuk dengan akun seller yang sesuai, memeriksa izin, lalu menyetujui akses.",
+  "Di tab Kanal, penjual memilih Hubungkan toko TikTok. KS25 memulai otorisasi aman dengan state satu kali.",
+  "Penjual diarahkan ke halaman otorisasi, masuk dengan akun seller yang sesuai, memeriksa izin, lalu menyetujui akses.",
   "TikTok mengembalikan browser ke callback HTTPS KS25. Server memvalidasi state dan menukar kode secara otomatis; penjual tidak perlu menyalin kode.",
   "KS25 mengambil daftar toko yang memberi izin, lalu menampilkan nama, ID, wilayah, dan status koneksi di workspace.",
   "Pada tab Produk, penjual memilih toko dan meminta katalog. KS25 menampilkan jumlah produk serta produk/SKU yang dikembalikan API; katalog dapat dimuat ulang atau dipaginasi.",
@@ -182,7 +182,7 @@ y += 178;
 
 rect(42, y, W - 84, 96, C.paleAmber, null);
 text(56, y + 13, "Batasan versi", 9.5, "F2", [0.55, 0.34, 0.02]);
-paragraph("Versi ini menghubungkan toko TikTok Shop dan membaca katalog. Pembaruan produk ke TikTok, sinkronisasi pesanan TikTok, chat, dan promosi belum dinyatakan tersedia. Shopee tetap ditampilkan sebagai kanal terpisah.", 56, y + 33, 83, 8.8, 13, C.ink);
+paragraph("Versi ini menghubungkan toko TikTok dan membaca katalog. Pembaruan harga dan stok produk tersedia sesuai izin aplikasi. Sinkronisasi pesanan, chat, dan promosi TikTok belum dinyatakan tersedia. Shopee tetap ditampilkan sebagai kanal terpisah.", 56, y + 33, 83, 8.8, 13, C.ink);
 footer(3);
 
 // Page 4: scope, safety and readiness checklist.
@@ -227,9 +227,9 @@ let ry = 576;
 for (const item of readiness) { ry = bullet(item, 56, ry, 82, 8.2, 10.5) + 1; }
 
 text(42, 682, "Referensi teknis", 9, "F2", C.ink);
-paragraph("TikTok Shop App Review Process: partner.tiktokshop.com/docv2/page/app-review-process", 42, 699, 88, 7.4, 10, C.muted);
-paragraph("TikTok Shop Access Scopes: partner.tiktokshop.com/docv2/page/64f19916cb677b0286e76d9d", 42, 711, 88, 7.4, 10, C.muted);
-paragraph("TikTok Shop Authorization Overview: partner.tiktokshop.com/docv2/page/authorization-overview-202407", 42, 723, 88, 7.4, 10, C.muted);
+paragraph("Partner API App Review Process: partner.tiktokshop.com/docv2/page/app-review-process", 42, 699, 88, 7.4, 10, C.muted);
+paragraph("Partner API Access Scopes: partner.tiktokshop.com/docv2/page/64f19916cb677b0286e76d9d", 42, 711, 88, 7.4, 10, C.muted);
+paragraph("Partner Authorization Overview: partner.tiktokshop.com/docv2/page/authorization-overview-202407", 42, 723, 88, 7.4, 10, C.muted);
 footer(4);
 
 function makePdf(streams) {
