@@ -91,7 +91,18 @@ export default function AttendancePage() {
     if (request.requestType === "izin") return workingDayCount(quotaDates, daysOff) * (request.duration === "half-day" ? 0.5 : 1);
     return workingDayCount(quotaDates, daysOff);
   };
-  const remain = Math.max(0, 12 - myLeaves.filter((r) => r.status === "Disetujui").reduce((sum, r) => sum + quotaUnits(r, me?.daysOff ?? []), 0));
+  const quotaBreakdown = (request: LeaveRequest, daysOff: number[] = []) => [...new Set(request.dates.map((date) => Number(date.slice(0, 4))).filter(Number.isFinite))]
+    .map((year) => ({ year, units: quotaUnits(request, daysOff, year) }))
+    .filter((item) => item.units > 0);
+  const usedQuota = (nik: string, year: number, daysOff: number[] = []) => leaves
+    .filter((request) => normalized(request.employeeNik) === normalized(nik) && request.status === "Disetujui")
+    .reduce((total, request) => total + quotaUnits(request, daysOff, year), 0);
+  const quotaDescription = (request: LeaveRequest, daysOff: number[] = []) => {
+    const breakdown = quotaBreakdown(request, daysOff);
+    if (!breakdown.length) return "tanpa potong kuota";
+    return `${breakdown.reduce((sum, item) => sum + item.units, 0)} hari memotong kuota ${breakdown.map((item) => `${item.year}: ${item.units} hari`).join(", ")}`;
+  };
+  const remain = Math.max(0, 12 - usedQuota(employee?.nik ?? "", quotaYear, me?.daysOff ?? []));
   const nextStep = steps[Math.min(myRecord?.punches.length || 0, 3)]!;
 
   async function openCamera() { try { if (!navigator.mediaDevices?.getUserMedia) throw new Error("Kamera tidak didukung pada halaman ini."); stream.current?.getTracks().forEach((track) => track.stop()); stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false }); setCamera(true); setNotice(""); } catch (error) { setNotice(error instanceof Error && error.message.includes("tidak didukung") ? error.message : "Kamera tidak dapat dibuka. Izinkan akses kamera dan pastikan halaman dibuka melalui HTTPS."); } }
@@ -293,7 +304,8 @@ export default function AttendancePage() {
     const selectedDates: string[] = []; while (cursor <= end) { selectedDates.push(nowString(cursor)); cursor.setDate(cursor.getDate() + 1); }
     const dates = selectedDates.filter((date) => !nonWorkingDates.has(date) && !(me?.daysOff ?? []).includes(new Date(date + "T00:00:00").getDay()));
     if (!dates.length) { setNotice("Rentang tersebut hanya berisi hari libur. Pilih hari kerja untuk mengajukan cuti."); return; }
-    if (dates.filter((date) => Number(date.slice(0, 4)) === quotaYear).length > remain) { setNotice("Jumlah hari pengajuan pada tahun ini melebihi sisa kuota."); return; } setBusy(true);
+    const requestedByYear = [...new Set(dates.map((date) => Number(date.slice(0, 4))))].some((year) => dates.filter((date) => Number(date.slice(0, 4)) === year).length + usedQuota(employee.nik, year, me?.daysOff ?? []) > 12);
+    if (requestedByYear) { setNotice("Jumlah hari pengajuan melebihi sisa kuota pada salah satu tahun."); return; } setBusy(true);
     try {
       const leaveRef = await attendanceRepository.addLeave({ companyId, employeeNik: employee.nik, employeeName: employee.fullName, dates, reason, requestType: "cuti", status: "Menunggu" });
       const sent = await notifyAdmins(leaveRef.id, "Pengajuan cuti baru", `${employee.fullName} mengajukan cuti ${dates.length} hari, ${prettyDate(leaveFrom)} sampai ${prettyDate(leaveTo)}.`);
@@ -307,7 +319,8 @@ export default function AttendancePage() {
     const file = kind === "sakit" ? sickProofFile : null;
     if (file && (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)) { setNotice("Bukti harus berupa foto maksimal 10 MB."); return; }
     const requestedUnits = kind === "sakit" ? 0 : workingDayCount([requestDate], me?.daysOff ?? []) * (requestDuration === "half-day" ? 0.5 : 1);
-    if (requestedUnits > remain) { setNotice("Kuota cuti tidak mencukupi untuk pengajuan izin ini."); return; }
+    const requestYear = Number(requestDate.slice(0, 4));
+    if (usedQuota(employee.nik, requestYear, me?.daysOff ?? []) + requestedUnits > 12) { setNotice(`Kuota cuti tidak mencukupi untuk tahun ${requestYear}.`); return; }
     setBusy(true);
     try {
       const proofUrl = file ? await attendanceRepository.uploadLeaveProof(companyId, employee.nik, file) : undefined;
@@ -327,8 +340,9 @@ export default function AttendancePage() {
     try {
       if (status === "Disetujui") {
         const daysOff = roster.find((person) => normalized(person.nik) === normalized(row.employeeNik))?.daysOff ?? [];
-        const used = leaves.filter((request) => request.employeeNik === row.employeeNik && request.status === "Disetujui").reduce((sum, request) => sum + quotaUnits(request, daysOff), 0);
-        if (used + quotaUnits(row, daysOff) > 12) { setNotice("Kuota cuti karyawan tidak mencukupi untuk menyetujui pengajuan ini."); return; }
+        const alreadyApproved = leaves.filter((request) => request.employeeNik === row.employeeNik && request.status === "Disetujui");
+        const exceedsYearlyQuota = quotaBreakdown(row, daysOff).some(({ year, units }) => alreadyApproved.reduce((sum, request) => sum + quotaUnits(request, daysOff, year), 0) + units > 12);
+        if (exceedsYearlyQuota) { setNotice("Kuota cuti karyawan tidak mencukupi pada salah satu tahun yang diajukan."); return; }
       }
       await attendanceRepository.updateLeaveStatus(row.id, status); await refresh(); setNotice(`Pengajuan ${row.requestType ?? "cuti"} ${status.toLowerCase()}.`);
     } catch { setNotice("Status pengajuan gagal diperbarui."); } finally { setBusy(false); }
@@ -392,13 +406,13 @@ export default function AttendancePage() {
               {leaves.map((r) => {
                 const kind = r.requestType ?? "cuti";
                 const daysOff = roster.find((person) => normalized(person.nik) === normalized(r.employeeNik))?.daysOff ?? [];
-                const units = quotaUnits(r, daysOff);
+                const quotaInfo = quotaDescription(r, daysOff);
                 const kindLabel = kind === "sakit" ? "Sakit" : kind === "izin" ? "Izin" : "Cuti";
                 const durationLabel = r.duration === "half-day" ? "setengah hari" : "satu hari penuh";
                 return <article className="flex flex-wrap items-start justify-between gap-3 py-4" key={r.id}>
                   <div className="min-w-0 space-y-1">
-                    <p className="font-medium">{r.employeeName} · {kindLabel} · {units > 0 ? `${units} hari memotong kuota` : "tanpa potong kuota"}</p>
-                    <p className="text-sm text-muted-foreground">{prettyDate(r.dates[0] || "")} · {kind !== "cuti" ? durationLabel : `${workingDayCount(r.dates.filter((date) => Number(date.slice(0, 4)) === quotaYear), daysOff)} hari kerja pada ${quotaYear}`}{r.timing ? ` · ${r.timing === "masuk-siang" ? "masuk siang" : "pulang setelah 4 jam"}` : ""}</p>
+                    <p className="font-medium">{r.employeeName} · {kindLabel} · {quotaInfo}</p>
+                    <p className="text-sm text-muted-foreground">{prettyDate(r.dates[0] || "")}{r.dates.length > 1 ? ` – ${prettyDate(r.dates.at(-1) || "")}` : ""} · {kind !== "cuti" ? durationLabel : `${r.dates.length} hari kerja diajukan`}{r.timing ? ` · ${r.timing === "masuk-siang" ? "masuk siang" : "pulang setelah 4 jam"}` : ""}</p>
                     <p className="whitespace-pre-wrap text-sm">{r.reason}</p>
                     {r.proofUrl && <p><a href={r.proofUrl} target="_blank" rel="noreferrer" className="text-sm text-primary underline">Lihat bukti sakit{r.proofFileName ? ` · ${r.proofFileName}` : ""}</a></p>}
                     {r.proofNeedsUpdate && <p className="text-xs font-medium text-amber-700">Bukti sementara; perlu diperbarui dengan dokumen resmi sebelum dapat disetujui.</p>}
@@ -413,7 +427,7 @@ export default function AttendancePage() {
           <Button variant="outline" onClick={() => { setAdmin(false); setSelectedAttendance(null); }}>Keluar admin</Button>
         </div>}
         {section === "cuti" && <div className="space-y-5">
-          <section className="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-600 p-5 text-white"><p className="text-sm text-teal-100">Sisa kuota cuti tahunan {quotaYear}</p><p className="mt-1 text-4xl font-bold">{remain.toLocaleString("id-ID")}<span className="ml-2 text-base font-normal">dari 12 hari</span></p><p className="mt-2 text-xs text-teal-100">Kuota dihitung ulang setiap 1 Januari. Cuti dan izin yang disetujui pada tahun ini memotong kuota sesuai hari kerja; sakit tidak mengurangi kuota.</p></section>
+          <section className="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-600 p-5 text-white"><p className="text-sm text-teal-100">Sisa kuota cuti tahunan {quotaYear}</p><p className="mt-1 text-4xl font-bold">{remain.toLocaleString("id-ID")}<span className="ml-2 text-base font-normal">dari 12 hari</span></p><p className="mt-2 text-xs text-teal-100">Setiap 1 Januari kuota tahun baru kembali menjadi 12 hari. Sisa kuota tahun sebelumnya hangus dan tidak dibawa. Cuti/izin yang disetujui untuk tanggal pada tahun ini mengurangi kuota tahun ini; sakit tidak mengurangi kuota.</p></section>
           <section className={panel}>
             <h2 className="font-semibold">Buat pengajuan</h2>
             <div className="mt-3 flex flex-wrap gap-2">{(["cuti", "izin", "sakit"] as const).map((kind) => <Button key={kind} type="button" variant={requestMode === kind ? "default" : "outline"} onClick={() => setRequestMode(kind)}>{kind === "cuti" ? "Cuti" : kind === "izin" ? "Izin" : "Sakit"}</Button>)}</div>
@@ -426,7 +440,7 @@ export default function AttendancePage() {
               {requestMode === "izin" && <>{requestDuration === "half-day" && <label className="block text-xs text-muted-foreground">Waktu izin setengah hari<select className="mt-1 h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground" value={permissionTiming} onChange={(e) => setPermissionTiming(e.target.value as "masuk-siang" | "pulang-lebih-awal")}><option value="pulang-lebih-awal">Pulang setelah bekerja sekitar 4 jam</option><option value="masuk-siang">Masuk siang, izin setengah hari di awal</option></select></label>}<p className="rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">Izin setengah hari yang disetujui mengurangi kuota cuti sebesar 0,5 hari; izin sehari penuh mengurangi 1 hari.</p></>}
               <label className="block text-xs text-muted-foreground">Keterangan<textarea className="mt-1 min-h-24 w-full rounded-lg border bg-transparent p-3 text-sm" value={shortReason} onChange={(e) => setShortReason(e.target.value)} placeholder={requestMode === "izin" ? "Jelaskan keperluan mendadak" : "Contoh: berobat atau istirahat di rumah"} required/></label>
               {requestMode === "sakit" && <div className="space-y-3 rounded-xl border p-4"><label className="block text-xs text-muted-foreground">Foto bukti sakit (surat dokter, struk berobat, atau foto diri terkini)<input className="mt-2 block w-full text-sm" type="file" accept="image/*" onChange={(e) => { setSickProofFile(e.target.files?.[0] ?? null); e.currentTarget.value = ""; }}/><span className="mt-1 block">Foto maksimal 10 MB. File akan dikompres dan disimpan bersama permintaan.{sickProofFile ? ` Bukti dipilih: ${sickProofFile.name}` : ""}</span></label><label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={temporaryProof} onChange={(e) => setTemporaryProof(e.target.checked)}/><span>Ini foto diri sementara karena dokumen resmi belum tersedia.</span></label>{temporaryProof && <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900">Anda harus memperbarui bukti dengan surat dokter, struk berobat, atau dokumen resmi lain. Admin baru dapat menyetujui setelah bukti resmi diperbarui.</p>}</div>}
-              <Button disabled={busy || (requestMode === "izin" && remain < (requestDuration === "half-day" ? 0.5 : 1))}>Kirim pengajuan {requestMode}</Button>
+              <Button disabled={busy}>Kirim pengajuan {requestMode}</Button>
             </form>}
           </section>
           <section className={panel}>
@@ -435,7 +449,7 @@ export default function AttendancePage() {
               const kind = r.requestType ?? "cuti";
               const kindLabel = kind === "sakit" ? "Sakit" : kind === "izin" ? "Izin" : "Cuti";
               return <div className="space-y-2 py-4" key={r.id}>
-                <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{kindLabel} · {prettyDate(r.dates[0] || "")}{r.dates.length > 1 ? ` – ${prettyDate(r.dates.at(-1) || "")}` : ""}</p><p className="text-sm text-muted-foreground">{kind !== "cuti" ? `${r.duration === "half-day" ? "Setengah hari" : "Satu hari penuh"}${r.timing ? ` · ${r.timing === "masuk-siang" ? "masuk siang" : "pulang setelah 4 jam"}` : ""} · ` : `${quotaUnits(r, me?.daysOff ?? [])} hari kerja · `}{r.reason}</p><p className="text-xs text-muted-foreground">{kind === "sakit" ? "Tidak mengurangi kuota cuti" : `Potongan kuota saat disetujui: ${quotaUnits(r, me?.daysOff ?? [])} hari`} · Diajukan {r.createdAt.toLocaleDateString("id-ID")}{r.updatedAt ? " · Diperbarui " + r.updatedAt.toLocaleDateString("id-ID") : ""}</p><span className="mt-1 inline-block rounded-full bg-muted px-3 py-1 text-xs font-semibold">{r.status}</span></div></div>
+                <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{kindLabel} · {prettyDate(r.dates[0] || "")}{r.dates.length > 1 ? ` – ${prettyDate(r.dates.at(-1) || "")}` : ""}</p><p className="text-sm text-muted-foreground">{kind !== "cuti" ? `${r.duration === "half-day" ? "Setengah hari" : "Satu hari penuh"}${r.timing ? ` · ${r.timing === "masuk-siang" ? "masuk siang" : "pulang setelah 4 jam"}` : ""} · ` : `${r.dates.length} hari kerja diajukan · `}{r.reason}</p><p className="text-xs text-muted-foreground">{kind === "sakit" ? "Tidak mengurangi kuota cuti" : `Potongan kuota saat disetujui: ${quotaDescription(r, me?.daysOff ?? [])}`} · Diajukan {r.createdAt.toLocaleDateString("id-ID")}{r.updatedAt ? " · Diperbarui " + r.updatedAt.toLocaleDateString("id-ID") : ""}</p><span className="mt-1 inline-block rounded-full bg-muted px-3 py-1 text-xs font-semibold">{r.status}</span></div></div>
                 {r.proofUrl && <a href={r.proofUrl} target="_blank" rel="noreferrer" className="inline-block text-sm text-primary underline">Lihat bukti{r.proofFileName ? ` · ${r.proofFileName}` : ""}</a>}
                 {r.proofNeedsUpdate && r.status === "Menunggu" && <div className="max-w-xl rounded-xl bg-amber-50 p-3"><p className="text-sm font-medium text-amber-900">Bukti sementara perlu diperbarui dengan dokumen resmi.</p><div className="mt-2 flex flex-wrap items-center gap-2"><input type="file" accept="image/*" onChange={(e) => setProofUpdateFile(e.target.files?.[0] ?? null)} className="max-w-full text-xs"/><Button type="button" size="sm" variant="outline" disabled={busy || !proofUpdateFile} onClick={() => void updateSickProof(r)}>Unggah bukti resmi</Button></div></div>}
               </div>;
